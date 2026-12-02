@@ -16,6 +16,7 @@ import { ReportsModule } from './reports/reports.module.js';
 import { AdminModule } from './admin/admin.module.js';
 import { SystemModule } from './system/system.module.js';
 import { UploadsModule } from './uploads/uploads.module.js';
+import { MapModule } from './map/map.module.js';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard.js';
 import { RolesGuard } from './common/guards/roles.guard.js';
 
@@ -42,6 +43,7 @@ import { RolesGuard } from './common/guards/roles.guard.js';
     AdminModule,
     SystemModule,
     UploadsModule,
+    MapModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

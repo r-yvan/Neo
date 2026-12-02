@@ -85,30 +85,26 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
             slivers: [
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.lg,
-                    AppSpacing.sm,
-                    AppSpacing.lg,
-                    AppSpacing.md,
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(L10n.i.navMessages, style: theme.textTheme.displayMedium),
-                      ),
-                      NeoIconButton(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+                  child: TabHeader(
+                    title: L10n.i.navMessages,
+                    actions: [
+                      HeaderIconButton(
                         icon: Icons.refresh_rounded,
                         tooltip: 'Refresh',
                         onPressed: _load,
                       ),
-                      const SizedBox(width: AppSpacing.xs),
                       const ProfileAvatarButton(),
                     ],
                   ),
                 ),
               ),
               ..._body(theme),
-              const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.xxl)),
+              // Room for the floating tab bar, which content scrolls behind.
+              SliverToBoxAdapter(
+                child: SizedBox(
+                    height: 96 + MediaQuery.paddingOf(context).bottom),
+              ),
             ],
           ),
         ),
@@ -241,8 +237,9 @@ class _ConversationTile extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                 decoration: const BoxDecoration(
-                  color: AppColors.accent,
+                  gradient: AppGradients.accent,
                   borderRadius: AppRadii.pillAll,
+                  boxShadow: AppShadows.accent,
                 ),
                 child: Text(
                   '${conversation.unreadCount}',
@@ -545,8 +542,10 @@ class _Bubble extends StatelessWidget {
               ),
               decoration: BoxDecoration(
                 color: mine
-                    ? (pending ? AppColors.accentPressed : AppColors.accent)
+                    ? (pending ? AppColors.accentPressed : null)
                     : theme.colorScheme.surface,
+                gradient: mine && !pending ? AppGradients.accent : null,
+                boxShadow: mine && !pending ? AppShadows.accent : null,
                 borderRadius: BorderRadius.only(
                   topLeft: const Radius.circular(AppRadii.lg),
                   topRight: const Radius.circular(AppRadii.lg),

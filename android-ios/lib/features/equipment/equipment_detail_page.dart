@@ -147,76 +147,80 @@ class _EquipmentDetailPageState extends ConsumerState<EquipmentDetailPage> {
     final Equipment item = _item!;
     final bool isMine = ref.watch(sessionProvider).user?.id == item.ownerId;
 
+    const double photoHeight = 380;
+    const double sheetLip = 26;
+
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
+      extendBody: true,
       body: CustomScrollView(
         slivers: [
           SliverAppBar(
-            expandedHeight: 300,
+            expandedHeight: photoHeight,
             pinned: true,
+            stretch: true,
             backgroundColor: theme.scaffoldBackgroundColor,
             surfaceTintColor: Colors.transparent,
+            leadingWidth: 64,
             leading: Padding(
-              padding: const EdgeInsets.all(6),
-              child: Material(
-                color: Colors.black.withValues(alpha: 0.35),
-                shape: const CircleBorder(),
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: () => Navigator.of(context).pop(),
-                  child:
-                      const Icon(Icons.arrow_back_rounded, color: Colors.white),
+              padding: const EdgeInsets.only(left: AppSpacing.md),
+              child: Center(
+                child: GlassIconButton(
+                  icon: Icons.arrow_back_rounded,
+                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                  onPressed: () => Navigator.of(context).pop(),
                 ),
               ),
             ),
             actions: [
-              Padding(
-                padding: const EdgeInsets.all(6),
-                child: Material(
-                  color: Colors.black.withValues(alpha: 0.35),
-                  shape: const CircleBorder(),
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: _report,
-                    child: const Icon(Icons.flag_outlined,
-                        color: Colors.white, size: 20),
-                  ),
-                ),
+              GlassIconButton(
+                icon: Icons.flag_outlined,
+                iconSize: 19,
+                tooltip: 'Report',
+                onPressed: _report,
               ),
-              Padding(
-                padding: const EdgeInsets.all(6),
-                child: Material(
-                  color: Colors.black.withValues(alpha: 0.35),
-                  shape: const CircleBorder(),
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: _toggleFavorite,
-                    child: Icon(
-                      _favorite
-                          ? Icons.favorite_rounded
-                          : Icons.favorite_border_rounded,
-                      color: _favorite ? AppColors.danger : Colors.white,
-                      size: 20,
-                    ),
-                  ),
-                ),
+              const SizedBox(width: AppSpacing.xs),
+              GlassIconButton(
+                icon: _favorite
+                    ? Icons.favorite_rounded
+                    : Icons.favorite_border_rounded,
+                iconColour: _favorite ? AppColors.accent : null,
+                tooltip: 'Save',
+                onPressed: _toggleFavorite,
               ),
+              const SizedBox(width: AppSpacing.md),
             ],
             flexibleSpace: FlexibleSpaceBar(
+              stretchModes: const [StretchMode.zoomBackground],
               background: Stack(
                 fit: StackFit.expand,
                 children: [
                   ImageCarousel(
                     images: item.images,
-                    height: 300,
+                    height: photoHeight + sheetLip,
                     categoryLabel: item.category.label,
+                    bottomInset: sheetLip,
                     badge: item.boostIsActive
-                        ? const NeoBadge(
+                        ? const AccentPill(
                             label: 'Boosted',
-                            tone: BadgeTone.accent,
                             icon: Icons.bolt_rounded,
                           )
                         : null,
+                  ),
+                  // Rounded lip so the content reads as a sheet over the photo.
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: -1,
+                    height: sheetLip + 1,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: theme.scaffoldBackgroundColor,
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(28),
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -226,29 +230,16 @@ class _EquipmentDetailPageState extends ConsumerState<EquipmentDetailPage> {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.lg,
-                AppSpacing.lg,
+                AppSpacing.xxs,
                 AppSpacing.lg,
                 0,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Text(item.title,
-                            style: theme.textTheme.headlineLarge),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      if (item.boostIsActive)
-                        const NeoBadge(
-                          label: 'Boosted',
-                          tone: BadgeTone.accent,
-                          icon: Icons.bolt_rounded,
-                        ),
-                    ],
-                  ),
+                  Eyebrow(item.category.label),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(item.title, style: theme.textTheme.headlineLarge),
                   const SizedBox(height: AppSpacing.xs),
                   Row(
                     children: [
@@ -264,32 +255,8 @@ class _EquipmentDetailPageState extends ConsumerState<EquipmentDetailPage> {
                           reviewCount: item.totalReviews),
                     ],
                   ),
-                  const SizedBox(height: AppSpacing.md),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: StatTile(
-                          label: 'Per day',
-                          value: Money.format(item.pricePerDay),
-                          icon: Icons.sell_outlined,
-                          tone: AppColors.accent,
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: StatTile(
-                          label: 'Available',
-                          value: '${item.quantity}',
-                          icon: Icons.inventory_2_outlined,
-                          caption:
-                              item.isAvailable ? 'Ready to rent' : 'Paused',
-                          tone: item.isAvailable
-                              ? AppColors.success
-                              : AppColors.grey500,
-                        ),
-                      ),
-                    ],
-                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  _facts(item),
                   if (item.hasDeposit) ...[
                     const SizedBox(height: AppSpacing.sm),
                     NeoCard(
@@ -311,16 +278,16 @@ class _EquipmentDetailPageState extends ConsumerState<EquipmentDetailPage> {
                   ],
                   if (item.description != null &&
                       item.description!.isNotEmpty) ...[
-                    const SizedBox(height: AppSpacing.lg),
+                    const SizedBox(height: AppSpacing.xl),
                     Text('About this equipment',
-                        style: theme.textTheme.titleMedium),
+                        style: theme.textTheme.titleLarge),
                     const SizedBox(height: AppSpacing.xs),
                     Text(item.description!, style: theme.textTheme.bodyLarge),
                   ],
                   const SizedBox(height: AppSpacing.lg),
                   if (item.owner != null) _ownerCard(item.owner!),
-                  const SizedBox(height: AppSpacing.lg),
-                  Text('Availability', style: theme.textTheme.titleMedium),
+                  const SizedBox(height: AppSpacing.xl),
+                  Text('Availability', style: theme.textTheme.titleLarge),
                   const SizedBox(height: 2),
                   Text(
                     'Pick your rental dates. Blocked days cannot be booked.',
@@ -330,7 +297,9 @@ class _EquipmentDetailPageState extends ConsumerState<EquipmentDetailPage> {
                   _calendar(item),
                   const SizedBox(height: AppSpacing.lg),
                   _pricePreview(item),
-                  const SizedBox(height: AppSpacing.xxl),
+                  // Clear the floating booking bar.
+                  SizedBox(
+                      height: 120 + MediaQuery.paddingOf(context).bottom),
                 ],
               ),
             ),
@@ -338,6 +307,78 @@ class _EquipmentDetailPageState extends ConsumerState<EquipmentDetailPage> {
         ],
       ),
       bottomNavigationBar: _bottomBar(context, item, isMine),
+    );
+  }
+
+  /// Price, stock and deposit in one card, split by hairlines.
+  Widget _facts(Equipment item) {
+    final ThemeData theme = Theme.of(context);
+    Widget fact(String label, String value, {Color? tone, String? caption}) {
+      return Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label.toUpperCase(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.monoLabel.copyWith(
+                fontSize: 10,
+                letterSpacing: 1.1,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 6),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                value,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: AppFontWeight.bold,
+                  letterSpacing: -0.5,
+                  color: tone ?? theme.colorScheme.onSurface,
+                ),
+              ),
+            ),
+            if (caption != null)
+              Text(
+                caption,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall,
+              ),
+          ],
+        ),
+      );
+    }
+
+    Widget rule() => Container(
+          width: 1,
+          height: 44,
+          margin: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+          color: theme.colorScheme.outline,
+        );
+
+    return NeoCard(
+      elevated: true,
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          fact('Per day', Money.format(item.pricePerDay),
+              tone: AppColors.accent),
+          rule(),
+          fact('Available', '${item.quantity}',
+              caption: item.isAvailable ? 'Ready to rent' : 'Paused'),
+          rule(),
+          fact(
+            'Deposit',
+            item.hasDeposit ? Money.format(item.depositAmount!) : 'None',
+            caption: item.hasDeposit ? 'Refundable' : null,
+          ),
+        ],
+      ),
     );
   }
 
@@ -352,14 +393,27 @@ class _EquipmentDetailPageState extends ConsumerState<EquipmentDetailPage> {
       child: Row(
         children: [
           NeoAvatar(
-              initials: owner.initials, imageUrl: owner.profileImage, size: 48),
+            initials: owner.initials,
+            imageUrl: owner.profileImage,
+            size: 52,
+            ring: true,
+          ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(owner.fullName, style: theme.textTheme.titleSmall),
-                const SizedBox(height: 2),
+                Text(
+                  'Listed by'.toUpperCase(),
+                  style: AppTypography.monoLabel.copyWith(
+                    fontSize: 10,
+                    letterSpacing: 1.1,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(owner.fullName, style: theme.textTheme.titleMedium),
+                const SizedBox(height: 1),
                 Text(
                   owner.totalReviews > 0
                       ? '${owner.averageRating.toStringAsFixed(1)} · ${owner.totalReviews} reviews'
@@ -395,7 +449,39 @@ class _EquipmentDetailPageState extends ConsumerState<EquipmentDetailPage> {
             },
         calendarStyle: CalendarStyle(
           outsideDaysVisible: false,
-          rangeHighlightColor: AppColors.accent,
+          rangeHighlightColor: AppColors.accent.withValues(alpha: 0.14),
+          rangeStartDecoration: const BoxDecoration(
+            gradient: AppGradients.accent,
+            shape: BoxShape.circle,
+          ),
+          rangeEndDecoration: const BoxDecoration(
+            gradient: AppGradients.accent,
+            shape: BoxShape.circle,
+          ),
+          selectedDecoration: const BoxDecoration(
+            gradient: AppGradients.accent,
+            shape: BoxShape.circle,
+          ),
+          rangeStartTextStyle: const TextStyle(
+            fontFamily: kFontFamily,
+            color: Colors.white,
+            fontWeight: AppFontWeight.bold,
+          ),
+          rangeEndTextStyle: const TextStyle(
+            fontFamily: kFontFamily,
+            color: Colors.white,
+            fontWeight: AppFontWeight.bold,
+          ),
+          selectedTextStyle: const TextStyle(
+            fontFamily: kFontFamily,
+            color: Colors.white,
+            fontWeight: AppFontWeight.bold,
+          ),
+          withinRangeTextStyle: TextStyle(
+            fontFamily: kFontFamily,
+            color: Theme.of(context).colorScheme.onSurface,
+            fontWeight: AppFontWeight.semiBold,
+          ),
           todayDecoration: BoxDecoration(
             color: AppColors.accent.withValues(alpha: 0.14),
             shape: BoxShape.circle,
@@ -557,72 +643,89 @@ class _EquipmentDetailPageState extends ConsumerState<EquipmentDetailPage> {
       quantity: 1,
     );
 
-    return Container(
+    return Padding(
       padding: EdgeInsets.fromLTRB(
-        AppSpacing.lg,
         AppSpacing.sm,
-        AppSpacing.lg,
-        MediaQuery.of(context).padding.bottom + AppSpacing.sm,
+        0,
+        AppSpacing.sm,
+        MediaQuery.paddingOf(context).bottom + AppSpacing.sm,
       ),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        border: Border(top: BorderSide(color: theme.colorScheme.outline)),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  _rangeEnd == null ? 'Total for 1 day' : 'Total',
-                  style: theme.textTheme.bodySmall,
-                ),
-                Text(
-                  Money.format(preview.total),
-                  style: theme.textTheme.displayLarge?.copyWith(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(18, 10, 10, 10),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surface,
+          borderRadius: BorderRadius.circular(28),
+          border: Border.all(color: theme.colorScheme.outline),
+          boxShadow: AppShadows.floating,
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    (_rangeEnd == null ? 'Total for 1 day' : 'Total')
+                        .toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.monoLabel.copyWith(
+                      fontSize: 10,
+                      letterSpacing: 1.1,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      Money.format(preview.total),
+                      style: theme.textTheme.displayLarge?.copyWith(
+                        fontSize: 21,
+                        letterSpacing: -0.7,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (isMine)
+              NeoButton(
+                label: 'Edit listing',
+                variant: NeoButtonVariant.secondary,
+                expand: false,
+                onPressed: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (BuildContext _) =>
+                        EquipmentFormPage(existing: item),
                   ),
                 ),
-              ],
-            ),
-          ),
-          if (isMine)
-            NeoButton(
-              label: 'Edit listing',
-              variant: NeoButtonVariant.secondary,
-              expand: false,
-              onPressed: () => Navigator.of(context).push<void>(
-                MaterialPageRoute<void>(
-                  builder: (BuildContext _) =>
-                      EquipmentFormPage(existing: item),
-                ),
+              )
+            else ...[
+              HeaderIconButton(
+                icon: Icons.chat_bubble_outline_rounded,
+                tooltip: 'Message owner',
+                size: 50,
+                onPressed: _busy ? null : _contactOwner,
               ),
-            )
-          else ...[
-            NeoIconButton(
-              icon: Icons.chat_bubble_outline_rounded,
-              tooltip: 'Message owner',
-              onPressed: _busy ? null : _contactOwner,
-              filled: true,
-            ),
-            const SizedBox(width: AppSpacing.xs),
-            NeoButton(
-              label: item.isAvailable ? 'Request to book' : 'Unavailable',
-              expand: false,
-              loading: _busy,
-              onPressed: item.isAvailable
-                  ? () async {
-                      setState(() => _busy = true);
-                      await _book();
-                      setState(() => _busy = false);
-                    }
-                  : null,
-            ),
+              const SizedBox(width: AppSpacing.xs),
+              NeoButton(
+                label: item.isAvailable ? 'Request to book' : 'Unavailable',
+                expand: false,
+                loading: _busy,
+                onPressed: item.isAvailable
+                    ? () async {
+                        setState(() => _busy = true);
+                        await _book();
+                        if (mounted) setState(() => _busy = false);
+                      }
+                    : null,
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

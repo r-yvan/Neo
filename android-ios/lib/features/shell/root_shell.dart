@@ -103,7 +103,14 @@ class _RootShellState extends ConsumerState<RootShell> {
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      body: IndexedStack(index: _index, children: pages),
+      // Content runs behind the floating bar; only the pill itself is opaque.
+      extendBody: true,
+      body: Stack(
+        children: <Widget>[
+          for (int i = 0; i < pages.length; i++)
+            _TabPage(key: ValueKey<int>(i), active: i == _index, child: pages[i]),
+        ],
+      ),
       bottomNavigationBar: _FloatingNavBar(
         index: _index,
         onSelected: (int i) {
@@ -119,8 +126,48 @@ class _RootShellState extends ConsumerState<RootShell> {
   }
 }
 
-/// Suspended, fully rounded tab bar that floats above the content and the
-/// system gesture area.
+/// Keeps every tab mounted (state, scroll position and data survive tab
+/// switches) while cross-fading and gently lifting the active one into view.
+class _TabPage extends StatelessWidget {
+  const _TabPage({super.key, required this.active, required this.child});
+
+  final bool active;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      ignoring: !active,
+      child: ExcludeFocus(
+        excluding: !active,
+        child: ExcludeSemantics(
+          excluding: !active,
+          // The transition sits outside TickerMode: a muted ticker would
+          // freeze the outgoing tab's fade-out, leaving it painted on top.
+          child: AnimatedOpacity(
+            opacity: active ? 1 : 0,
+            duration: Duration(milliseconds: active ? 280 : 160),
+            curve: Curves.easeOut,
+            child: AnimatedSlide(
+              offset: active ? Offset.zero : const Offset(0, 0.018),
+              duration: const Duration(milliseconds: 320),
+              curve: Curves.easeOutCubic,
+              child: AnimatedScale(
+                scale: active ? 1 : 0.985,
+                duration: const Duration(milliseconds: 320),
+                curve: Curves.easeOutCubic,
+                child: TickerMode(enabled: active, child: child),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Suspended, fully rounded tab bar. Only the pill is painted; everything
+/// around it (including behind the system navigation bar) is transparent.
 class _FloatingNavBar extends StatelessWidget {
   const _FloatingNavBar({
     required this.index,
@@ -157,12 +204,13 @@ class _FloatingNavBar extends StatelessWidget {
       top: false,
       minimum: const EdgeInsets.only(bottom: 10),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
         child: Container(
           height: 68,
           padding: const EdgeInsets.all(6),
           decoration: BoxDecoration(
-            color: dark ? AppColors.darkSurfaceRaised : Colors.white,
+            color: (dark ? AppColors.darkSurfaceRaised : Colors.white)
+                .withValues(alpha: 0.97),
             borderRadius: AppRadii.pillAll,
             border: Border.all(
               color: dark
@@ -171,8 +219,8 @@ class _FloatingNavBar extends StatelessWidget {
             ),
             boxShadow: <BoxShadow>[
               BoxShadow(
-                color: Colors.black.withValues(alpha: dark ? 0.45 : 0.12),
-                blurRadius: 28,
+                color: Colors.black.withValues(alpha: dark ? 0.5 : 0.14),
+                blurRadius: 30,
                 offset: const Offset(0, 12),
                 spreadRadius: -8,
               ),
@@ -183,18 +231,47 @@ class _FloatingNavBar extends StatelessWidget {
               ),
             ],
           ),
-          child: Row(
-            children: <Widget>[
-              for (int i = 0; i < items.length; i++)
-                Expanded(
-                  child: _NavItem(
-                    spec: items[i],
-                    selected: i == index,
-                    badge: badges[i] ?? 0,
-                    onTap: () => onSelected(i),
+          child: LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints c) {
+              final double slot = c.maxWidth / items.length;
+              return Stack(
+                children: <Widget>[
+                  // The coral indicator glides between tabs with a soft spring.
+                  AnimatedPositioned(
+                    duration: const Duration(milliseconds: 480),
+                    curve: Curves.easeOutBack,
+                    left: slot * index + 2,
+                    top: 0,
+                    bottom: 0,
+                    width: slot - 4,
+                    child: const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: <Color>[Color(0xFFFF6A52), AppColors.accent],
+                        ),
+                        borderRadius: AppRadii.pillAll,
+                        boxShadow: AppShadows.accent,
+                      ),
+                    ),
                   ),
-                ),
-            ],
+                  Row(
+                    children: <Widget>[
+                      for (int i = 0; i < items.length; i++)
+                        Expanded(
+                          child: _NavItem(
+                            spec: items[i],
+                            selected: i == index,
+                            badge: badges[i] ?? 0,
+                            onTap: () => onSelected(i),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),
@@ -210,7 +287,7 @@ class _NavSpec {
   final String label;
 }
 
-class _NavItem extends StatelessWidget {
+class _NavItem extends StatefulWidget {
   const _NavItem({
     required this.spec,
     required this.selected,
@@ -224,59 +301,95 @@ class _NavItem extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  State<_NavItem> createState() => _NavItemState();
+}
+
+class _NavItemState extends State<_NavItem> {
+  bool _pressed = false;
+
+  void _setPressed(bool v) {
+    if (_pressed != v) setState(() => _pressed = v);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final Color fg =
-        selected ? Colors.white : theme.colorScheme.onSurfaceVariant;
-
-    Widget icon = Icon(selected ? spec.activeIcon : spec.icon, size: 22, color: fg);
-    if (badge > 0) {
-      icon = Badge(
-        label: Text(badge > 99 ? '99+' : '$badge'),
-        backgroundColor: selected ? Colors.white : AppColors.accent,
-        textColor: selected ? AppColors.accent : Colors.white,
-        child: icon,
-      );
-    }
+    final Color idle = theme.colorScheme.onSurfaceVariant;
 
     return Semantics(
-      selected: selected,
+      selected: widget.selected,
       button: true,
-      label: spec.label,
+      label: widget.spec.label,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 240),
-          curve: Curves.easeOutCubic,
-          margin: const EdgeInsets.symmetric(horizontal: 2),
-          decoration: BoxDecoration(
-            color: selected ? AppColors.accent : Colors.transparent,
-            borderRadius: AppRadii.pillAll,
-            boxShadow: selected ? AppShadows.accent : null,
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: <Widget>[
-              icon,
-              const SizedBox(height: 3),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    spec.label,
-                    maxLines: 1,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: fg,
-                      fontSize: 11,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                      height: 1,
+        onTapDown: (_) => _setPressed(true),
+        onTapCancel: () => _setPressed(false),
+        onTapUp: (_) => _setPressed(false),
+        onTap: widget.onTap,
+        child: AnimatedScale(
+          scale: _pressed ? 0.9 : 1,
+          duration: const Duration(milliseconds: 120),
+          curve: Curves.easeOut,
+          child: TweenAnimationBuilder<double>(
+            tween: Tween<double>(end: widget.selected ? 1 : 0),
+            duration: const Duration(milliseconds: 320),
+            curve: Curves.easeOutCubic,
+            builder: (BuildContext context, double t, Widget? _) {
+              final Color fg = Color.lerp(idle, Colors.white, t)!;
+              Widget icon = AnimatedSwitcher(
+                duration: const Duration(milliseconds: 260),
+                switchInCurve: Curves.easeOutBack,
+                switchOutCurve: Curves.easeIn,
+                transitionBuilder: (Widget child, Animation<double> a) =>
+                    ScaleTransition(
+                  scale: Tween<double>(begin: 0.6, end: 1).animate(a),
+                  child: FadeTransition(opacity: a, child: child),
+                ),
+                child: Icon(
+                  widget.selected ? widget.spec.activeIcon : widget.spec.icon,
+                  key: ValueKey<bool>(widget.selected),
+                  size: 22,
+                  color: fg,
+                ),
+              );
+              if (widget.badge > 0) {
+                icon = Badge(
+                  label: Text(widget.badge > 99 ? '99+' : '${widget.badge}'),
+                  backgroundColor:
+                      Color.lerp(AppColors.accent, Colors.white, t),
+                  textColor: Color.lerp(Colors.white, AppColors.accent, t),
+                  child: icon,
+                );
+              }
+              return Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  // Selected icon rises slightly as the indicator arrives.
+                  Transform.translate(
+                    offset: Offset(0, -1.5 * t),
+                    child: Transform.scale(scale: 1 + 0.08 * t, child: icon),
+                  ),
+                  const SizedBox(height: 3),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        widget.spec.label,
+                        maxLines: 1,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: fg,
+                          fontSize: 11,
+                          fontWeight:
+                              t > 0.5 ? FontWeight.w700 : FontWeight.w500,
+                          height: 1,
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
-            ],
+                ],
+              );
+            },
           ),
         ),
       ),
@@ -298,21 +411,16 @@ class BecomeOwnerPrompt extends ConsumerWidget {
       body: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, AppSpacing.xl),
+          padding: EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm,
+              AppSpacing.lg, AppSpacing.xl + MediaQuery.paddingOf(context).bottom),
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Expanded(
-                  child: Text(s.ownerPromptTitle,
-                      style: theme.textTheme.displayMedium),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                const ProfileAvatarButton(),
-              ],
+            TabHeader(
+              eyebrow: s.navMyGear,
+              title: s.ownerPromptTitle,
+              padding: const EdgeInsets.only(top: 2),
+              actions: const <Widget>[ProfileAvatarButton()],
             ),
-            const SizedBox(height: AppSpacing.xs),
+            const SizedBox(height: AppSpacing.sm),
             Text(
               s.ownerPromptBody,
               style: theme.textTheme.bodyMedium,
@@ -383,13 +491,13 @@ class _Benefit extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              width: 40,
-              height: 40,
-              decoration: const BoxDecoration(
-                color: AppColors.accentSoft,
-                borderRadius: AppRadii.smAll,
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: AppColors.accent.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(14),
               ),
-              child: Icon(icon, size: 20, color: AppColors.accent),
+              child: Icon(icon, size: 21, color: AppColors.accent),
             ),
             const SizedBox(width: AppSpacing.sm),
             Expanded(

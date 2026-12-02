@@ -37,6 +37,49 @@ abstract final class AppConfig {
     return uri.replace(path: '', query: null).toString().replaceAll(RegExp(r'/$'), '');
   }
 
+  /// Turns an image value from the API into a URL this device can load.
+  ///
+  ///  * `/uploads/…` paths (seed photos) are joined to [apiOrigin].
+  ///  * Absolute `/uploads/…` URLs on a loopback or LAN host are re-pointed at
+  ///    [apiOrigin]. The API stamps uploads with the host the uploader used
+  ///    (`10.0.2.2`, `192.168.x.x`…), which other devices cannot reach.
+  ///  * Anything else (CDN URLs, device file paths) is returned unchanged.
+  static String mediaUrl(String source) {
+    final String value = source.trim();
+    if (value.isEmpty) return value;
+    if (value.startsWith('/uploads/')) return '$apiOrigin$value';
+    final Uri? uri = Uri.tryParse(value);
+    if (uri == null || !uri.hasScheme || !uri.path.startsWith('/uploads/')) {
+      return value;
+    }
+    if (!_isPrivateHost(uri.host)) return value;
+    final String query = uri.hasQuery ? '?${uri.query}' : '';
+    return '$apiOrigin${uri.path}$query';
+  }
+
+  static bool _isPrivateHost(String host) {
+    if (host == 'localhost' || host == '10.0.2.2' || host.startsWith('127.')) {
+      return true;
+    }
+    final List<int>? ip = _ipv4(host);
+    if (ip == null) return false;
+    return ip[0] == 10 ||
+        (ip[0] == 192 && ip[1] == 168) ||
+        (ip[0] == 172 && ip[1] >= 16 && ip[1] <= 31);
+  }
+
+  static List<int>? _ipv4(String host) {
+    final List<String> parts = host.split('.');
+    if (parts.length != 4) return null;
+    final List<int> out = <int>[];
+    for (final String p in parts) {
+      final int? n = int.tryParse(p);
+      if (n == null || n < 0 || n > 255) return null;
+      out.add(n);
+    }
+    return out;
+  }
+
   /// Chat is REST + short polling: the backend exposes no websocket gateway.
   static const Duration chatPollInterval = Duration(seconds: 12);
 

@@ -13,6 +13,7 @@ import '../../data/repositories/booking_repository.dart';
 import '../../data/repositories/users_repository.dart';
 import 'booking_detail_page.dart';
 import '../shell/root_shell.dart';
+import '../equipment/widgets/equipment_card.dart';
 import '../shell/profile_button.dart';
 
 /// Bookings tab. A single list covers both sides of the marketplace, split by
@@ -129,24 +130,21 @@ class _MyBookingsPageState extends ConsumerState<MyBookingsPage>
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(
                     AppSpacing.lg,
-                    AppSpacing.sm,
+                    0,
                     AppSpacing.lg,
                     0,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: <Widget>[
-                          Expanded(
-                            child: Text(L10n.i.bkTitle,
-                                style: theme.textTheme.displayMedium),
-                          ),
-                          const ProfileAvatarButton(),
-                        ],
+                      TabHeader(
+                        title: L10n.i.bkTitle,
+                        padding: const EdgeInsets.only(top: 10),
+                        actions: const [ProfileAvatarButton()],
                       ),
-                      const SizedBox(height: AppSpacing.md),
+                      const SizedBox(height: AppSpacing.lg),
                       SegmentedButton<BookingRole>(
+                        expandedInsets: EdgeInsets.zero,
                         segments: <ButtonSegment<BookingRole>>[
                           ButtonSegment<BookingRole>(
                             value: BookingRole.renter,
@@ -165,12 +163,6 @@ class _MyBookingsPageState extends ConsumerState<MyBookingsPage>
                           _load();
                         },
                         showSelectedIcon: false,
-                        style: SegmentedButton.styleFrom(
-                          selectedBackgroundColor: AppColors.accentSoft,
-                          selectedForegroundColor: AppColors.accent,
-                          backgroundColor: theme.colorScheme.surface,
-                          side: BorderSide(color: theme.colorScheme.outline),
-                        ),
                       ),
                       const SizedBox(height: AppSpacing.sm),
                       SizedBox(
@@ -210,7 +202,11 @@ class _MyBookingsPageState extends ConsumerState<MyBookingsPage>
                 ),
               ),
               ..._body(page, key),
-              const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.xxl)),
+              // Room for the floating tab bar, which content scrolls behind.
+              SliverToBoxAdapter(
+                child: SizedBox(
+                    height: AppSpacing.xxl + MediaQuery.paddingOf(context).bottom),
+              ),
             ],
           ),
         ),
@@ -310,6 +306,7 @@ class _BookingCard extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: NeoCard(
+        elevated: true,
         onTap: () async {
           await Navigator.of(context).push<void>(
             MaterialPageRoute<void>(
@@ -328,9 +325,12 @@ class _BookingCard extends ConsumerWidget {
                   source: equipment == null || equipment.images.isEmpty
                       ? ''
                       : equipment.images.first,
-                  width: 58,
-                  height: 58,
+                  width: 64,
+                  height: 64,
                   radius: AppRadii.md,
+                  fallbackIcon: equipment == null
+                      ? null
+                      : equipmentCategoryIcon(equipment.category),
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
@@ -365,7 +365,10 @@ class _BookingCard extends ConsumerWidget {
                     const SizedBox(height: 6),
                     Text(
                       Money.format(booking.totalPrice),
-                      style: theme.textTheme.titleSmall,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.3,
+                      ),
                     ),
                   ],
                 ),

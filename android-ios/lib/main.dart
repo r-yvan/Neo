@@ -16,9 +16,14 @@ Future<void> main() async {
     DeviceOrientation.portraitUp,
   ]);
 
+  // Draw behind the status and navigation bars on every Android version.
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
     statusBarColor: Colors.transparent,
     systemNavigationBarColor: Colors.transparent,
+    systemNavigationBarDividerColor: Colors.transparent,
+    systemNavigationBarContrastEnforced: false,
+    systemStatusBarContrastEnforced: false,
   ));
 
   final AppPreferences preferences = await AppPreferences.load();

@@ -102,6 +102,110 @@ async function main() {
     });
   }
 
+  // ------------------------------------------------------------- map demo
+  // Bob shares his (approximate) location as a borrower.
+  await prisma.user.update({
+    where: { id: renter.id },
+    data: {
+      latitude: -1.9536,
+      longitude: 30.0921,
+      locationLabel: 'Kigali - Remera',
+      showOnMap: true,
+      mapNote: 'Need 80 chairs and a tent for a wedding next Saturday',
+      locationUpdatedAt: new Date(),
+    },
+  });
+
+  const demoLenders = [
+    {
+      phone: '250780000004',
+      fullName: 'Eric Events Ltd',
+      listings: [
+        { title: 'JBL PA Speaker Set', category: EquipmentCategory.SPEAKERS, price: 35000, location: 'Kigali - Kimihurura', lat: -1.9520, lng: 30.0790 },
+        { title: 'LED Fairy Lights (200m)', category: EquipmentCategory.LIGHTS, price: 12000, location: 'Kigali - Kimihurura', lat: -1.9532, lng: 30.0812 },
+      ],
+    },
+    {
+      phone: '250780000005',
+      fullName: 'Kicukiro Power Rentals',
+      listings: [
+        { title: 'Silent Generator 7kVA', category: EquipmentCategory.GENERATORS, price: 40000, location: 'Kigali - Niboye', lat: -1.9815, lng: 30.1125 },
+        { title: 'Cooler Boxes (6)', category: EquipmentCategory.COOLERS, price: 9000, location: 'Kigali - Niboye', lat: -1.9822, lng: 30.1140 },
+      ],
+    },
+  ];
+  for (const l of demoLenders) {
+    const user = await prisma.user.upsert({
+      where: { phone: l.phone },
+      update: {},
+      create: {
+        phone: l.phone,
+        fullName: l.fullName,
+        passwordHash,
+        roles: [UserRole.OWNER, UserRole.RENTER],
+        isVerified: true,
+        notificationSetting: { create: {} },
+      },
+    });
+    if ((await prisma.equipment.count({ where: { ownerId: user.id } })) === 0) {
+      await prisma.equipment.createMany({
+        data: l.listings.map((x) => ({
+          ownerId: user.id,
+          title: x.title,
+          category: x.category,
+          quantity: 1,
+          pricePerDay: x.price,
+          location: x.location,
+          latitude: x.lat,
+          longitude: x.lng,
+          images: [],
+        })),
+      });
+    }
+  }
+
+  // Demo listing photos live in uploads/seed (see uploads/seed/ATTRIBUTION.md).
+  // Only listings that still have no photos get them, so owner uploads are kept.
+  const demoImages: Record<string, string[]> = {
+    'White Plastic Chairs (50 pcs)': ['chairs-1.jpg', 'chairs-2.jpg'],
+    'Round Banquet Tables (10)': ['tables-1.jpg', 'tables-2.jpg'],
+    'Party Tent 5x10m': ['tent-1.jpg', 'tent-2.jpg'],
+    'JBL PA Speaker Set': ['speakers-1.jpg', 'speakers-2.jpg'],
+    'LED Fairy Lights (200m)': ['lights-1.jpg'],
+    'Silent Generator 7kVA': ['generator-1.jpg', 'generator-2.jpg'],
+    'Cooler Boxes (6)': ['cooler-1.jpg', 'cooler-2.jpg'],
+  };
+  for (const [title, files] of Object.entries(demoImages)) {
+    await prisma.equipment.updateMany({
+      where: { title, images: { isEmpty: true } },
+      data: { images: files.map((f) => `/uploads/seed/${f}`) },
+    });
+  }
+
+  const demoBorrowers = [
+    { phone: '250780000006', fullName: 'Grace Uwase', lat: -1.9447, lng: 30.0590, label: 'Kigali - Nyamirambo', note: 'Graduation party for 60 guests — looking for tables & decor' },
+    { phone: '250780000007', fullName: 'Patrick Mugisha', lat: -1.9300, lng: 30.1150, label: 'Kigali - Kibagabaga', note: 'Church event: sound system + 150 chairs, 2 days' },
+  ];
+  for (const b of demoBorrowers) {
+    await prisma.user.upsert({
+      where: { phone: b.phone },
+      update: { locationUpdatedAt: new Date() },
+      create: {
+        phone: b.phone,
+        fullName: b.fullName,
+        passwordHash,
+        roles: [UserRole.RENTER],
+        latitude: b.lat,
+        longitude: b.lng,
+        locationLabel: b.label,
+        showOnMap: true,
+        mapNote: b.note,
+        locationUpdatedAt: new Date(),
+        notificationSetting: { create: {} },
+      },
+    });
+  }
+
   const locCount = await prisma.location.count();
   if (locCount === 0) {
     await prisma.location.createMany({

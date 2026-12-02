@@ -12,10 +12,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shimmer/shimmer.dart';
 
+import '../config/app_config.dart';
 import '../theme/app_colors.dart';
 import '../l10n/strings.dart';
 import '../theme/app_typography.dart';
 import '../utils/formatters.dart';
+import 'neo_surfaces.dart';
+
+export 'neo_surfaces.dart';
 
 // ------------------------------------------------------------------ layout
 
@@ -59,11 +63,18 @@ class NeoScaffold extends StatelessWidget {
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
         automaticallyImplyLeading: false,
+        leadingWidth: showBack ? 64 : null,
         leading: showBack
-            ? IconButton(
-                icon: const Icon(Icons.arrow_back_rounded),
-                onPressed: () => Navigator.of(context).maybePop(),
-                tooltip: L10n.i.commonBack,
+            ? Padding(
+                padding: const EdgeInsets.only(left: AppSpacing.md),
+                child: Center(
+                  child: HeaderIconButton(
+                    icon: Icons.arrow_back_rounded,
+                    size: 42,
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    tooltip: L10n.i.commonBack,
+                  ),
+                ),
               )
             : leading,
         title: Column(
@@ -102,6 +113,8 @@ class SectionHeader extends StatelessWidget {
     this.subtitle,
     this.actionLabel,
     this.onAction,
+    this.eyebrow,
+    this.actionIcon,
   });
 
   final String title;
@@ -109,18 +122,26 @@ class SectionHeader extends StatelessWidget {
   final String? actionLabel;
   final VoidCallback? onAction;
 
+  /// Mono label above the title, e.g. `POPULAR · THIS WEEK`.
+  final String? eyebrow;
+  final IconData? actionIcon;
+
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (eyebrow != null) ...[
+                  Eyebrow(eyebrow!),
+                  const SizedBox(height: 6),
+                ],
                 Text(title, style: theme.textTheme.headlineMedium),
                 if (subtitle != null)
                   Padding(
@@ -131,8 +152,56 @@ class SectionHeader extends StatelessWidget {
             ),
           ),
           if (actionLabel != null && onAction != null)
-            TextButton(onPressed: onAction, child: Text(actionLabel!)),
+            PillAction(
+              label: actionLabel!,
+              icon: actionIcon ?? Icons.arrow_forward_rounded,
+              onTap: onAction!,
+            ),
         ],
+      ),
+    );
+  }
+}
+
+/// Compact pill link ("See all →") used at the end of section headers.
+class PillAction extends StatelessWidget {
+  const PillAction({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.icon = Icons.arrow_forward_rounded,
+  });
+
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return Material(
+      color: theme.colorScheme.surface,
+      shape: StadiumBorder(side: BorderSide(color: theme.colorScheme.outline)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 7, 10, 7),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: theme.colorScheme.onSurface,
+                  fontWeight: AppFontWeight.semiBold,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Icon(icon, size: 15, color: AppColors.accent),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -161,13 +230,14 @@ class NeoButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool enabled = onPressed != null && !loading;
+    final bool primary = variant == NeoButtonVariant.primary;
     final Widget child = loading
-        ? const SizedBox(
+        ? SizedBox(
             width: 20,
             height: 20,
             child: CircularProgressIndicator(
               strokeWidth: 2.2,
-              color: Colors.white,
+              color: primary ? Colors.white : AppColors.accent,
             ),
           )
         : Row(
@@ -189,8 +259,22 @@ class NeoButton extends StatelessWidget {
           );
 
     final Widget button = switch (variant) {
+      // The gradient is painted with Ink so splashes still show on top.
       NeoButtonVariant.primary => FilledButton(
           onPressed: enabled ? onPressed : null,
+          style: ButtonStyle(
+            backgroundBuilder: (BuildContext context, Set<WidgetState> states,
+                    Widget? child) =>
+                states.contains(WidgetState.disabled) && !loading
+                    ? child!
+                    : Ink(
+                        decoration: const BoxDecoration(
+                          gradient: AppGradients.accent,
+                          borderRadius: AppRadii.pillAll,
+                        ),
+                        child: child,
+                      ),
+          ),
           child: child,
         ),
       NeoButtonVariant.secondary => OutlinedButton(
@@ -203,7 +287,19 @@ class NeoButton extends StatelessWidget {
         ),
     };
 
-    return expand ? SizedBox(width: double.infinity, child: button) : button;
+    final Widget lit = primary && (enabled || loading)
+        ? DecoratedBox(
+            decoration: const BoxDecoration(
+              borderRadius: AppRadii.pillAll,
+              boxShadow: AppShadows.glow,
+            ),
+            child: button,
+          )
+        : button;
+
+    final Widget sized =
+        expand ? SizedBox(width: double.infinity, child: lit) : lit;
+    return enabled ? PressableScale(scale: 0.98, child: sized) : sized;
   }
 }
 
@@ -271,50 +367,54 @@ class NeoChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    return Material(
-      color: selected ? AppColors.accent : theme.colorScheme.surface,
-      borderRadius: AppRadii.pillAll,
-      child: InkWell(
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOut,
+      decoration: BoxDecoration(
+        color: selected ? null : theme.colorScheme.surface,
+        gradient: selected ? AppGradients.accent : null,
         borderRadius: AppRadii.pillAll,
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOut,
-          padding: EdgeInsets.symmetric(
-            horizontal: dense ? AppSpacing.sm : 14,
-            vertical: dense ? 6 : 9,
-          ),
-          decoration: BoxDecoration(
-            borderRadius: AppRadii.pillAll,
-            border: Border.all(
-              color: selected ? AppColors.accent : theme.colorScheme.outline,
+        border: Border.all(
+          color: selected ? Colors.transparent : theme.colorScheme.outline,
+        ),
+        boxShadow: selected ? AppShadows.accent : null,
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: AppRadii.pillAll,
+          onTap: onTap,
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: dense ? AppSpacing.sm : 14,
+              vertical: dense ? 6 : 9,
             ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) ...[
-                Icon(
-                  icon,
-                  size: dense ? 14 : 16,
-                  color: selected
-                      ? Colors.white
-                      : theme.colorScheme.onSurfaceVariant,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) ...[
+                  Icon(
+                    icon,
+                    size: dense ? 14 : 16,
+                    color: selected
+                        ? Colors.white
+                        : theme.colorScheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                Text(
+                  label,
+                  style: (dense
+                          ? theme.textTheme.labelSmall
+                          : theme.textTheme.labelMedium)!
+                      .copyWith(
+                    color: selected ? Colors.white : theme.colorScheme.onSurface,
+                    fontWeight:
+                        selected ? AppFontWeight.semiBold : AppFontWeight.medium,
+                  ),
                 ),
-                const SizedBox(width: 6),
               ],
-              Text(
-                label,
-                style: (dense
-                        ? theme.textTheme.labelSmall
-                        : theme.textTheme.labelMedium)!
-                    .copyWith(
-                  color: selected ? Colors.white : theme.colorScheme.onSurface,
-                  fontWeight:
-                      selected ? AppFontWeight.semiBold : AppFontWeight.medium,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -387,6 +487,7 @@ class StatTile extends StatelessWidget {
     final ThemeData theme = Theme.of(context);
     return NeoCard(
       onTap: onTap,
+      elevated: true,
       padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -395,28 +496,40 @@ class StatTile extends StatelessWidget {
           Row(
             children: [
               if (icon != null) ...[
-                Icon(icon, size: 16, color: AppColors.accent),
-                const SizedBox(width: 6),
+                Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: (tone ?? AppColors.accent).withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: Icon(icon, size: 15, color: tone ?? AppColors.accent),
+                ),
+                const SizedBox(width: 8),
               ],
               Expanded(
                 child: Text(
                   label.toUpperCase(),
-                  style: theme.textTheme.labelSmall
-                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  style: AppTypography.monoLabel.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontSize: 10.5,
+                    letterSpacing: 1.1,
+                  ),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.xs),
+          const SizedBox(height: 10),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(
               value,
               style: theme.textTheme.displayLarge?.copyWith(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
+                fontSize: 22,
+                height: 1.1,
+                letterSpacing: -0.7,
                 color: tone ?? theme.colorScheme.onSurface,
               ),
             ),
@@ -461,8 +574,11 @@ class EquipmentImage extends StatelessWidget {
   final String? fallbackLabel;
 
   /// Device files (legacy drafts) — never on web, where `dart:io` is absent.
+  /// `/uploads/…` paths are server files, not device files.
   bool get _isLocal =>
-      !kIsWeb && (source.startsWith('/') || source.startsWith('file:'));
+      !kIsWeb &&
+      !source.startsWith('/uploads/') &&
+      (source.startsWith('/') || source.startsWith('file:'));
 
   @override
   Widget build(BuildContext context) {
@@ -481,7 +597,7 @@ class EquipmentImage extends StatelessWidget {
       );
     } else {
       image = CachedNetworkImage(
-        imageUrl: source,
+        imageUrl: AppConfig.mediaUrl(source),
         width: width,
         height: height,
         fit: fit,
@@ -501,30 +617,80 @@ class EquipmentImage extends StatelessWidget {
     );
   }
 
+  /// No photo: a soft tinted panel on grid paper with the category glyph,
+  /// so a missing photo still looks intentional.
   Widget _placeholder(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final bool dark = theme.brightness == Brightness.dark;
+    final bool tiny = (width ?? 200) < 72 || (height ?? 200) < 72;
     return Container(
       width: width,
       height: height,
-      color: theme.colorScheme.surfaceContainerHigh,
-      alignment: Alignment.center,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: dark
+              ? const [Color(0xFF232323), Color(0xFF1B1B1B)]
+              : const [Color(0xFFF7F7F7), Color(0xFFECECEC)],
+        ),
+      ),
+      child: Stack(
+        alignment: Alignment.center,
         children: [
-          Icon(
-            fallbackIcon ?? Icons.photo_camera_back_outlined,
-            size: 26,
-            color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
-          ),
-          if (fallbackLabel != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(
-                fallbackLabel!,
-                style: theme.textTheme.bodySmall,
-                textAlign: TextAlign.center,
+          if (!tiny)
+            Positioned.fill(
+              child: CustomPaint(
+                painter: GridPaperPainter(
+                  colour: (dark ? Colors.white : Colors.black)
+                      .withValues(alpha: 0.04),
+                  spacing: 18,
+                ),
               ),
             ),
+          if (!tiny)
+            const Positioned.fill(
+              child: GlowBackdrop(
+                center: Alignment.center,
+                radius: 0.7,
+                strength: 0.10,
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: tiny ? 28 : 48,
+                  height: tiny ? 28 : 48,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surface,
+                    shape: BoxShape.circle,
+                    boxShadow: tiny ? null : AppShadows.card,
+                  ),
+                  child: Icon(
+                    fallbackIcon ?? Icons.photo_camera_back_outlined,
+                    size: tiny ? 15 : 22,
+                    color: AppColors.accent,
+                  ),
+                ),
+                if (fallbackLabel != null && !tiny)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      fallbackLabel!.toUpperCase(),
+                      style: AppTypography.monoLabel.copyWith(
+                        fontSize: 10,
+                        letterSpacing: 1.2,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -776,20 +942,8 @@ class NeoEmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: compact ? 60 : 76,
-              height: compact ? 60 : 76,
-              decoration: const BoxDecoration(
-                color: AppColors.accentSoft,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                icon,
-                size: compact ? 26 : 32,
-                color: AppColors.accent,
-              ),
-            ),
-            SizedBox(height: compact ? AppSpacing.sm : AppSpacing.md),
+            HaloIcon(icon: icon, size: compact ? 92 : 116),
+            SizedBox(height: compact ? AppSpacing.xs : AppSpacing.sm),
             Text(
               title,
               style: compact
@@ -1175,12 +1329,17 @@ class ImageCarousel extends StatefulWidget {
     this.height = 260,
     this.categoryLabel,
     this.badge,
+    this.bottomInset = 0,
   });
 
   final List<String> images;
   final double height;
   final String? categoryLabel;
   final Widget? badge;
+
+  /// Space at the bottom covered by something else (e.g. a rounded sheet
+  /// edge), so overlays sit above it.
+  final double bottomInset;
 
   @override
   State<ImageCarousel> createState() => _ImageCarouselState();
@@ -1209,41 +1368,66 @@ class _ImageCarouselState extends State<ImageCarousel> {
                   widget.images.isEmpty ? L10n.i.photoNoPhotoYet : null,
             ),
           ),
+          // Scrim so overlays stay legible on bright photos.
+          if (widget.images.isNotEmpty)
+            const Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 120,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(gradient: AppGradients.photoScrim),
+                ),
+              ),
+            ),
           if (widget.categoryLabel != null)
             Positioned(
-              top: AppSpacing.sm,
-              left: AppSpacing.sm,
-              child: NeoBadge(
-                label: widget.categoryLabel!,
-                tone: BadgeTone.accent,
-                icon: Icons.category_outlined,
+              left: AppSpacing.md,
+              bottom: widget.bottomInset + AppSpacing.md,
+              child: GlassPill(
+                dark: false,
+                child: Text(
+                  widget.categoryLabel!,
+                  style: AppTypography.labelSmall.copyWith(
+                    color: AppColors.grey900,
+                    letterSpacing: 0.2,
+                  ),
+                ),
               ),
             ),
           if (widget.badge != null)
             Positioned(
-                top: AppSpacing.sm, right: AppSpacing.sm, child: widget.badge!),
+              left: AppSpacing.md,
+              bottom: widget.bottomInset + AppSpacing.md + 34,
+              child: widget.badge!,
+            ),
           if (count > 1)
             Positioned(
-              bottom: AppSpacing.sm,
-              left: 0,
-              right: 0,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List<Widget>.generate(count, (int i) {
-                  final bool active = i == _index;
-                  return AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    margin: const EdgeInsets.symmetric(horizontal: 3),
-                    width: active ? 18 : 6,
-                    height: 6,
-                    decoration: BoxDecoration(
-                      color: active
-                          ? Colors.white
-                          : Colors.white.withValues(alpha: 0.5),
-                      borderRadius: AppRadii.pillAll,
-                    ),
-                  );
-                }),
+              bottom: widget.bottomInset + AppSpacing.md + 4,
+              right: AppSpacing.md,
+              child: GlassPill(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: List<Widget>.generate(count, (int i) {
+                    final bool active = i == _index;
+                    return AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      margin: const EdgeInsets.symmetric(horizontal: 2.5),
+                      width: active ? 16 : 5,
+                      height: 5,
+                      decoration: BoxDecoration(
+                        color: active
+                            ? Colors.white
+                            : Colors.white.withValues(alpha: 0.45),
+                        borderRadius: AppRadii.pillAll,
+                      ),
+                    );
+                  }),
+                ),
               ),
             ),
         ],
@@ -1288,18 +1472,24 @@ class EarningsBars extends StatelessWidget {
                   Flexible(
                     child: FractionallySizedBox(
                       heightFactor: ratio,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          borderRadius: const BorderRadius.vertical(
-                            top: Radius.circular(AppRadii.sm),
-                          ),
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              AppColors.accent,
-                              AppColors.accent.withValues(alpha: 0.65),
-                            ],
+                      child: Center(
+                        child: Container(
+                          // Slim bars read as a chart even with one month.
+                          constraints: const BoxConstraints(maxWidth: 30),
+                          decoration: BoxDecoration(
+                            borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(9),
+                              bottom: Radius.circular(3),
+                            ),
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                AppColors.accentLight,
+                                AppColors.accent.withValues(alpha: 0.55),
+                              ],
+                            ),
+                            boxShadow: AppShadows.accent,
                           ),
                         ),
                       ),

@@ -7,6 +7,10 @@ import 'app_colors.dart';
 /// every text style in the app derives from this file.
 const String kFontFamily = 'Satoshi';
 
+/// Geist Mono, also bundled. Reserved for eyebrows, step numbers and small
+/// data captions, the same role it plays on the web app.
+const String kMonoFontFamily = 'GeistMono';
+
 /// Named weights so call sites read declaratively instead of repeating ints.
 abstract final class AppFontWeight {
   static const FontWeight light = FontWeight.w300;
@@ -24,25 +28,25 @@ class AppTypography {
 
   static const TextStyle displayLarge = TextStyle(
     fontSize: 34,
-    height: 1.14,
-    fontWeight: AppFontWeight.black,
-    letterSpacing: -1.2,
+    height: 1.08,
+    fontWeight: AppFontWeight.bold,
+    letterSpacing: -1.5,
     color: AppColors.grey900,
   );
 
   static const TextStyle displayMedium = TextStyle(
-    fontSize: 28,
-    height: 1.2,
+    fontSize: 30,
+    height: 1.1,
     fontWeight: AppFontWeight.bold,
-    letterSpacing: -0.9,
+    letterSpacing: -1.25,
     color: AppColors.grey900,
   );
 
   static const TextStyle headlineLarge = TextStyle(
-    fontSize: 24,
-    height: 1.25,
+    fontSize: 25,
+    height: 1.2,
     fontWeight: AppFontWeight.bold,
-    letterSpacing: -0.7,
+    letterSpacing: -0.9,
     color: AppColors.grey900,
   );
 
@@ -119,6 +123,27 @@ class AppTypography {
     height: 1.2,
     fontWeight: AppFontWeight.semiBold,
     letterSpacing: 0.1,
+  );
+
+  /// Uppercase mono label that introduces a section ("POPULAR · THIS WEEK").
+  /// Callers upper-case the text; the colour defaults to the accent.
+  static const TextStyle eyebrow = TextStyle(
+    fontFamily: kMonoFontFamily,
+    fontSize: 11,
+    height: 1.2,
+    fontWeight: AppFontWeight.medium,
+    letterSpacing: 1.8,
+    color: AppColors.accent,
+  );
+
+  /// Small mono caption for counts, codes and step numbers.
+  static const TextStyle monoLabel = TextStyle(
+    fontFamily: kMonoFontFamily,
+    fontSize: 11.5,
+    height: 1.3,
+    fontWeight: AppFontWeight.regular,
+    letterSpacing: 0.6,
+    color: AppColors.grey500,
   );
 
   /// Tabular figures for prices and counters.

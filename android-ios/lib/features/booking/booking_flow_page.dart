@@ -260,7 +260,39 @@ class _BookingFlowPageState extends ConsumerState<BookingFlowPage> {
             },
             calendarStyle: CalendarStyle(
               outsideDaysVisible: false,
-              rangeHighlightColor: AppColors.accent,
+              rangeHighlightColor: AppColors.accent.withValues(alpha: 0.14),
+              rangeStartDecoration: const BoxDecoration(
+                gradient: AppGradients.accent,
+                shape: BoxShape.circle,
+              ),
+              rangeEndDecoration: const BoxDecoration(
+                gradient: AppGradients.accent,
+                shape: BoxShape.circle,
+              ),
+              selectedDecoration: const BoxDecoration(
+                gradient: AppGradients.accent,
+                shape: BoxShape.circle,
+              ),
+              rangeStartTextStyle: const TextStyle(
+                fontFamily: kFontFamily,
+                color: Colors.white,
+                fontWeight: AppFontWeight.bold,
+              ),
+              rangeEndTextStyle: const TextStyle(
+                fontFamily: kFontFamily,
+                color: Colors.white,
+                fontWeight: AppFontWeight.bold,
+              ),
+              selectedTextStyle: const TextStyle(
+                fontFamily: kFontFamily,
+                color: Colors.white,
+                fontWeight: AppFontWeight.bold,
+              ),
+              withinRangeTextStyle: TextStyle(
+                fontFamily: kFontFamily,
+                color: theme.colorScheme.onSurface,
+                fontWeight: AppFontWeight.semiBold,
+              ),
               todayDecoration: BoxDecoration(
                 color: AppColors.accent.withValues(alpha: 0.14),
                 shape: BoxShape.circle,

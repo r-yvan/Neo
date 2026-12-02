@@ -100,6 +100,16 @@ model User {
   profileImage  String?
   averageRating Float      @default(0)
   totalReviews  Int        @default(0)
+
+  /// Map presence (opt-in). Coordinates are stored precisely but only ever
+  /// published rounded (~1 km) by the map module.
+  latitude          Float?
+  longitude         Float?
+  locationLabel     String?
+  showOnMap         Boolean   @default(false)
+  mapNote           String?
+  locationUpdatedAt DateTime?
+
   deletedAt     DateTime?
   createdAt     DateTime   @default(now())
   updatedAt     DateTime   @updatedAt
@@ -123,6 +133,7 @@ model User {
 
   @@index([phone])
   @@index([fullName])
+  @@index([showOnMap, latitude, longitude])
   @@map("users")
 }
 

@@ -98,3 +98,13 @@ flutter:
         - asset: assets/fonts/satoshi/Satoshi-BlackItalic.otf
           weight: 900
           style: italic
+    # Eyebrows, step labels and small data captions (matches the web app).
+    # SIL Open Font License, see assets/fonts/geist_mono/OFL.txt.
+    - family: GeistMono
+      fonts:
+        - asset: assets/fonts/geist_mono/GeistMono-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/geist_mono/GeistMono-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/geist_mono/GeistMono-SemiBold.ttf
+          weight: 600

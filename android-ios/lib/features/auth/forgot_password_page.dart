@@ -105,7 +105,10 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const NeoIllustration(kind: IllustrationKind.reset, height: 190),
+                const GlowHalo(
+                  child: NeoIllustration(
+                      kind: IllustrationKind.reset, height: 190),
+                ),
                 const SizedBox(height: AppSpacing.md),
                 Text(
                   s.forgotScreenIntro,

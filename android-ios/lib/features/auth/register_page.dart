@@ -95,8 +95,10 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const NeoIllustration(
-                    kind: IllustrationKind.register, height: 180),
+                const GlowHalo(
+                  child: NeoIllustration(
+                      kind: IllustrationKind.register, height: 180),
+                ),
                 const SizedBox(height: AppSpacing.md),
                 Text(
                   s.authRegisterSubtitle,

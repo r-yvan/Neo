@@ -10,6 +10,8 @@ dist/
 # Uploads
 uploads/*
 !uploads/.gitkeep
+# Demo listing photos used by prisma/seed.ts
+!uploads/seed/
 
 # IDE / OS
 .DS_Store

@@ -130,7 +130,9 @@ class _OtpPageState extends ConsumerState<OtpPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const NeoIllustration(kind: IllustrationKind.otp, height: 180),
+              const GlowHalo(
+                child: NeoIllustration(kind: IllustrationKind.otp, height: 180),
+              ),
               const SizedBox(height: AppSpacing.md),
               Text(
                 widget.subtitle ?? L10n.i.otpDefaultSubtitle,

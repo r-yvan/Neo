@@ -1023,7 +1023,7 @@ class SEn implements S {
   @override
   String get chipAll => 'All';
   @override
-  String itemCount(int count) => '$count items';
+  String itemCount(int count) => count == 1 ? '1 item' : '$count items';
   @override
   String get filterPriceChip => 'Price filter';
   @override

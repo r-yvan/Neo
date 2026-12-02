@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -62,11 +63,16 @@ class _NeoAppState extends ConsumerState<NeoApp> {
               maxScaleFactor: 1.3,
             ),
           ),
-          // Tapping outside a text field dismisses the keyboard everywhere.
-          child: GestureDetector(
-            behavior: HitTestBehavior.translucent,
-            onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-            child: child ?? const SizedBox.shrink(),
+          // Transparent system bars on screens that have no AppBar.
+          child: AnnotatedRegion<SystemUiOverlayStyle>(
+            value: AppTheme.systemBars(
+                Theme.of(context).brightness == Brightness.dark),
+            // Tapping outside a text field dismisses the keyboard everywhere.
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+              child: child ?? const SizedBox.shrink(),
+            ),
           ),
         );
       },

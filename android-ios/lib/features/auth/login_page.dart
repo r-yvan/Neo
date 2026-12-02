@@ -115,111 +115,124 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.md,
-            AppSpacing.lg,
-            AppSpacing.xl,
+      body: Stack(
+        children: [
+          const Positioned(
+            top: -140,
+            left: -60,
+            right: -60,
+            height: 520,
+            child: GlowBackdrop(center: Alignment.center, radius: 0.6),
           ),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Align(
-                  alignment: Alignment.centerLeft,
-                  child: BrandMark(size: 40),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                const NeoIllustration(kind: IllustrationKind.signIn, height: 210),
-                const SizedBox(height: AppSpacing.md),
-                Text(s.authWelcomeBack, style: theme.textTheme.displayMedium),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  s.authSignInSubtitle,
-                  style: theme.textTheme.bodyMedium,
-                ),
-                const SizedBox(height: AppSpacing.xl),
-                NeoField(
-                  label: s.fieldPhone,
-                  hint: '0780000000',
-                  controller: _phone,
-                  keyboardType: TextInputType.phone,
-                  prefixIcon: Icons.phone_iphone_rounded,
-                  textInputAction: TextInputAction.next,
-                  inputFormatters: <TextInputFormatter>[
-                    FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]')),
-                    LengthLimitingTextInputFormatter(13),
-                  ],
-                  validator: Validators.phone,
-                ),
-                const SizedBox(height: AppSpacing.md),
-                NeoField(
-                  label: s.commonPassword,
-                  controller: _password,
-                  obscure: _obscure,
-                  prefixIcon: Icons.lock_outline_rounded,
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: (_) => _busy ? null : _submit(),
-                  validator: (String? v) =>
-                      (v ?? '').isEmpty ? L10n.i.valPasswordEmpty : null,
-                  suffix: IconButton(
-                    icon: Icon(
-                      _obscure
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
-                      size: 20,
-                    ),
-                    onPressed: () => setState(() => _obscure = !_obscure),
-                    tooltip: _obscure ? s.showPassword : s.hidePassword,
-                  ),
-                ),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: _busy ? null : _forgot,
-                    child: Text(s.authForgot),
-                  ),
-                ),
-                if (_error != null) ...[
-                  const SizedBox(height: AppSpacing.xs),
-                  _ErrorBanner(message: _error!),
-                ],
-                const SizedBox(height: AppSpacing.md),
-                NeoButton(
-                  label: s.authSignIn,
-                  loading: _busy,
-                  onPressed: _busy ? null : _submit,
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                NeoButton(
-                  label: s.authUseOtp,
-                  variant: NeoButtonVariant.secondary,
-                  onPressed: _busy ? null : _continueWithOtp,
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+          SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.md,
+                AppSpacing.lg,
+                AppSpacing.xl,
+              ),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(s.authNewToNeo, style: theme.textTheme.bodyMedium),
-                    TextButton(
-                      onPressed: _busy
-                          ? null
-                          : () => Navigator.of(context).push<void>(
-                                MaterialPageRoute<void>(
-                                  builder: (BuildContext _) => const RegisterPage(),
-                                ),
-                              ),
-                      child: Text(s.authCreateAccount),
+                    const Align(
+                      alignment: Alignment.centerLeft,
+                      child: BrandMark(size: 40),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    const NeoIllustration(kind: IllustrationKind.signIn, height: 210),
+                    const SizedBox(height: AppSpacing.md),
+                    Eyebrow(s.authSignIn),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(s.authWelcomeBack, style: theme.textTheme.displayMedium),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      s.authSignInSubtitle,
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                    const SizedBox(height: AppSpacing.xl),
+                    NeoField(
+                      label: s.fieldPhone,
+                      hint: '0780000000',
+                      controller: _phone,
+                      keyboardType: TextInputType.phone,
+                      prefixIcon: Icons.phone_iphone_rounded,
+                      textInputAction: TextInputAction.next,
+                      inputFormatters: <TextInputFormatter>[
+                        FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]')),
+                        LengthLimitingTextInputFormatter(13),
+                      ],
+                      validator: Validators.phone,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    NeoField(
+                      label: s.commonPassword,
+                      controller: _password,
+                      obscure: _obscure,
+                      prefixIcon: Icons.lock_outline_rounded,
+                      textInputAction: TextInputAction.done,
+                      onSubmitted: (_) => _busy ? null : _submit(),
+                      validator: (String? v) =>
+                          (v ?? '').isEmpty ? L10n.i.valPasswordEmpty : null,
+                      suffix: IconButton(
+                        icon: Icon(
+                          _obscure
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                          size: 20,
+                        ),
+                        onPressed: () => setState(() => _obscure = !_obscure),
+                        tooltip: _obscure ? s.showPassword : s.hidePassword,
+                      ),
+                    ),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: _busy ? null : _forgot,
+                        child: Text(s.authForgot),
+                      ),
+                    ),
+                    if (_error != null) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      _ErrorBanner(message: _error!),
+                    ],
+                    const SizedBox(height: AppSpacing.md),
+                    NeoButton(
+                      label: s.authSignIn,
+                      loading: _busy,
+                      onPressed: _busy ? null : _submit,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    NeoButton(
+                      label: s.authUseOtp,
+                      variant: NeoButtonVariant.secondary,
+                      onPressed: _busy ? null : _continueWithOtp,
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(s.authNewToNeo, style: theme.textTheme.bodyMedium),
+                        TextButton(
+                          onPressed: _busy
+                              ? null
+                              : () => Navigator.of(context).push<void>(
+                                    MaterialPageRoute<void>(
+                                      builder: (BuildContext _) => const RegisterPage(),
+                                    ),
+                                  ),
+                          child: Text(s.authCreateAccount),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
+              ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }

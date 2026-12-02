@@ -24,6 +24,11 @@ class AppColors {
   static const Color accentSoft = Color(0x14F4442E);
   static const Color accentSofter = Color(0x0AF4442E);
 
+  /// The lit and shaded ends of the coral, used only inside [AppGradients]
+  /// (they are the same hue as [accent], so the one-accent rule holds).
+  static const Color accentLight = Color(0xFFFF6B4F);
+  static const Color accentDeep = Color(0xFFD9341F);
+
   // --------------------------------------------------------------- greys
   // Pure neutral ramp, light to dark.
   static const Color grey50 = Color(0xFFFAFAFA);
@@ -54,6 +59,51 @@ class AppColors {
   static const Color darkSurface = Color(0xFF1A1A1A);
   static const Color darkSurfaceRaised = Color(0xFF242424);
   static const Color darkBorder = Color(0xFF303030);
+
+  // ---------------------------------------------------------------- ink
+  /// Near-black "spotlight" surfaces (earnings, promos, splash). They stay
+  /// dark in both themes so the coral glow always has something to light.
+  static const Color ink = Color(0xFF111111);
+  static const Color inkRaised = Color(0xFF1C1C1C);
+  static const Color inkLine = Color(0xFF2E2E2E);
+}
+
+/// Gradients drawn from the app icon. Coral only, never a second hue.
+@immutable
+class AppGradients {
+  const AppGradients._();
+
+  /// Primary actions, the selected tab and selected chips.
+  static const LinearGradient accent = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: <Color>[AppColors.accentLight, AppColors.accent, AppColors.accentDeep],
+    stops: <double>[0, 0.55, 1],
+  );
+
+  /// Bottom scrim that keeps white text legible over photos.
+  static const LinearGradient photoScrim = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: <Color>[Color(0x00000000), Color(0x8C000000)],
+  );
+
+  /// Soft coral light that sits behind hero content.
+  static RadialGradient glow({
+    Alignment center = Alignment.topRight,
+    double radius = 1.0,
+    double strength = 0.22,
+  }) =>
+      RadialGradient(
+        center: center,
+        radius: radius,
+        colors: <Color>[
+          AppColors.accent.withValues(alpha: strength),
+          AppColors.accent.withValues(alpha: strength * 0.35),
+          AppColors.accent.withValues(alpha: 0),
+        ],
+        stops: const <double>[0, 0.45, 1],
+      );
 }
 
 /// Corner radii. Everything sits in the 12–16px band described by the brand
@@ -129,6 +179,31 @@ class AppShadows {
       blurRadius: 20,
       offset: Offset(0, 8),
       spreadRadius: -6,
+    ),
+  ];
+
+  /// Stronger coral glow under primary buttons and the active tab.
+  static const List<BoxShadow> glow = [
+    BoxShadow(
+      color: Color(0x59F4442E),
+      blurRadius: 24,
+      offset: Offset(0, 10),
+      spreadRadius: -8,
+    ),
+  ];
+
+  /// Floating bars (tab bar, booking bar) that hover over scrolling content.
+  static const List<BoxShadow> floating = [
+    BoxShadow(
+      color: Color(0x1F000000),
+      blurRadius: 32,
+      offset: Offset(0, 14),
+      spreadRadius: -10,
+    ),
+    BoxShadow(
+      color: Color(0x0A000000),
+      blurRadius: 4,
+      offset: Offset(0, 1),
     ),
   ];
 }

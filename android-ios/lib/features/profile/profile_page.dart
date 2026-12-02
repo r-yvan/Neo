@@ -6,6 +6,7 @@ import '../../core/l10n/app_locale.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/network/api_exception.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_typography.dart';
 import '../../core/widgets/neo_widgets.dart';
 import '../../data/models/models.dart';
 import '../../data/providers.dart';
@@ -101,7 +102,6 @@ class _Header extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final ThemeData theme = Theme.of(context);
     final S s = L10n.i;
     final bool verified = user.isVerified;
     final bool pending = !verified &&
@@ -109,37 +109,52 @@ class _Header extends ConsumerWidget {
         user.nationalId!.isNotEmpty;
     final bool owner = user.isOwner;
 
-    return NeoCard(
+    return SpotlightCard(
+      glowCenter: const Alignment(-1, -1),
+      glowStrength: 0.5,
+      padding: const EdgeInsets.all(18),
       child: Row(
         children: <Widget>[
           Stack(
             clipBehavior: Clip.none,
             children: <Widget>[
-              NeoAvatar(
-                initials: user.initials,
-                imageUrl: user.profileImage,
-                size: 64,
+              Container(
+                padding: const EdgeInsets.all(2.5),
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: AppGradients.accent,
+                  boxShadow: AppShadows.glow,
+                ),
+                child: Container(
+                  padding: const EdgeInsets.all(2.5),
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: AppColors.inkRaised,
+                  ),
+                  child: NeoAvatar(
+                    initials: user.initials,
+                    imageUrl: user.profileImage,
+                    size: 62,
+                  ),
+                ),
               ),
               Positioned(
                 right: -4,
                 bottom: -4,
                 child: Material(
-                  color: AppColors.accent,
-                  shape: CircleBorder(
-                    side: BorderSide(
-                      color: Theme.of(context).colorScheme.surface,
-                      width: 2,
-                    ),
+                  color: Colors.white,
+                  shape: const CircleBorder(
+                    side: BorderSide(color: AppColors.ink, width: 2),
                   ),
                   child: InkWell(
                     customBorder: const CircleBorder(),
                     onTap: () => _editAvatar(context, ref),
                     child: const Padding(
-                      padding: EdgeInsets.all(5),
+                      padding: EdgeInsets.all(6),
                       child: Icon(
                         Icons.camera_alt_outlined,
-                        size: 16,
-                        color: Colors.white,
+                        size: 15,
+                        color: AppColors.grey900,
                       ),
                     ),
                   ),
@@ -152,15 +167,46 @@ class _Header extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(user.fullName, style: theme.textTheme.titleLarge),
-                Text(user.phone, style: theme.textTheme.bodySmall),
-                const SizedBox(height: AppSpacing.xs),
-                Row(
+                Text(
+                  user.fullName,
+                  style: AppTypography.headlineMedium
+                      .copyWith(color: Colors.white),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  user.phone,
+                  style: AppTypography.monoLabel
+                      .copyWith(color: AppColors.grey400, fontSize: 12),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: <Widget>[
-                    RatingRow(
-                        rating: user.averageRating, reviewCount: 0,
-                        showCount: false),
-                    const SizedBox(width: AppSpacing.xs),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 9, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.08),
+                        borderRadius: AppRadii.pillAll,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          const Icon(Icons.star_rounded,
+                              size: 13, color: AppColors.star),
+                          const SizedBox(width: 3),
+                          Text(
+                            user.averageRating > 0
+                                ? user.averageRating.toStringAsFixed(1)
+                                : s.ratingNew,
+                            style: AppTypography.labelSmall
+                                .copyWith(color: Colors.white),
+                          ),
+                        ],
+                      ),
+                    ),
                     if (verified)
                       NeoBadge(
                         label: s.badgeVerified,
@@ -177,10 +223,8 @@ class _Header extends ConsumerWidget {
                         label: s.badgeUnverified,
                         tone: BadgeTone.warning,
                       ),
-                    if (owner) ...<Widget>[
-                      const SizedBox(width: 6),
+                    if (owner)
                       NeoBadge(label: s.badgeOwner, tone: BadgeTone.accent),
-                    ],
                   ],
                 ),
               ],

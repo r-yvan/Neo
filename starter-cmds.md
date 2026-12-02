@@ -36,11 +36,23 @@ npm install
 # Environment: copy the template, then edit DATABASE_URL and the JWT secrets
 cp .env.example .env
 
-# Create the database (name must match DATABASE_URL), run migrations, seed demo data
+# Create the database (name must match DATABASE_URL), apply migrations, seed demo data
 createdb neo-db                 # skip if it already exists
 npx prisma generate
-npm run db:setup                # = prisma migrate dev + seed
+npx prisma migrate deploy       # applies every migration in prisma/migrations
+npm run prisma:seed             # demo users, listings and map data
 cd ..
+```
+
+> `npm run db:setup` (`prisma migrate dev`) also works, but it needs to create a
+> temporary *shadow* database. If Postgres reports *"template database template1
+> has a collation version mismatch"*, use `migrate deploy` as above. Only run
+> `migrate dev` when you are **authoring** a new migration.
+
+Local Postgres over the Unix socket with no password (Linux) looks like:
+
+```bash
+DATABASE_URL="postgresql://<your-linux-user>@localhost/neo-db?host=/var/run/postgresql&schema=public"
 ```
 
 ### 1.2 Start the API
@@ -79,6 +91,17 @@ Password for all: **`Password123!`** (in the app, type the phone as `07…`)
 | Admin (+ owner, renter) | `0780000001` |
 | Owner | `0780000002` |
 | Renter | `0780000003` |
+
+Extra map demo accounts (same password):
+
+| Who | Phone | On the map as |
+| --- | --- | --- |
+| Eric Events Ltd | `0780000004` | Lender (Kimihurura) |
+| Kicukiro Power Rentals | `0780000005` | Lender (Niboye) |
+| Grace Uwase | `0780000006` | Borrower (Nyamirambo) |
+| Patrick Mugisha | `0780000007` | Borrower (Kibagabaga) |
+
+Bob (`0780000003`) is also a visible borrower near Remera.
 
 OTP codes are printed in the API terminal in development.
 
@@ -125,7 +148,8 @@ Any target can be pointed somewhere else with
 # List and start an emulator (example AVD name: Pixel_10_Pro)
 flutter emulators
 flutter emulators --launch Pixel_10_Pro
-# …or: ~/Android/Sdk/emulator/emulator -avd Pixel_10_Pro
+# …or directly: "$ANDROID_HOME/emulator/emulator" -avd Pixel_10_Pro
+#   (on this machine ANDROID_HOME is ~/.android/sdk)
 
 # Run the app on it (the API is reached through 10.0.2.2 automatically)
 cd android-ios
@@ -235,7 +259,57 @@ flutter run -d <IPHONE_ID> --dart-define=API_BASE_URL=http://<LAN_IP>:3000/api/v
 
 ---
 
-## 6. Quality checks
+## 6. Nearby map (lenders & borrowers)
+
+Open it from **Explore → map button** (next to filters), **Near you → Map**, or
+**Profile → Nearby map**.
+
+- **Lenders**: owners with live listings, one pin per area their gear is in.
+- **Borrowers**: renters who chose **Show me on the map**. Others only see an
+  approximate area (about 1 km). The pin disappears after 30 days unless refreshed.
+- The app asks for location permission. If it's refused, the map centres on Kigali.
+
+### Location on each target
+
+| Target | How location works |
+| --- | --- |
+| Real phone | GPS. Accept the permission prompt. |
+| Chrome | The browser asks for permission (served on `localhost`, so it is allowed). |
+| Android emulator | The default fake position is Mountain View (USA). Set a Kigali position as below. |
+
+Android emulator: put the device in Kigali (Remera) using Android's test location
+provider:
+
+```bash
+adb shell appops set com.android.shell android:mock_location allow
+for p in gps fused network; do
+  adb shell cmd location providers add-test-provider $p
+  adb shell cmd location providers set-test-provider-enabled $p true
+  adb shell cmd location providers set-test-provider-location $p --location -1.9480,30.0860 --accuracy 10
+done
+```
+
+Then tap **My location** (target icon) on the map. On emulators with a working
+GPS you can instead use `adb emu geo fix 30.0860 -1.9480` (longitude first), or
+the emulator window's **⋯ → Location** panel.
+
+### Map tiles
+
+The app uses the public OpenStreetMap tiles, recoloured to the app's greys. That's
+fine for development. OSM only allows light use, so for a release build use a
+tile provider you have an account with:
+
+```bash
+flutter build apk --release \
+  --dart-define=API_BASE_URL=https://api.your-domain.rw/api/v1 \
+  --dart-define=MAP_TILES_LIGHT='https://api.maptiler.com/maps/dataviz/{z}/{x}/{y}.png?key=YOUR_KEY' \
+  --dart-define=MAP_TILES_DARK='https://api.maptiler.com/maps/dataviz-dark/{z}/{x}/{y}.png?key=YOUR_KEY' \
+  --dart-define=MAP_ATTRIBUTION='© MapTiler © OpenStreetMap contributors'
+```
+
+---
+
+## 7. Quality checks
 
 ```bash
 cd android-ios
@@ -249,13 +323,17 @@ npm run build && npm test
 
 ---
 
-## 7. Troubleshooting
+## 8. Troubleshooting
 
 | Symptom | Fix |
 | --- | --- |
 | App shows "network error" on the emulator | Make sure the API is running; the emulator must use `10.0.2.2`, not `localhost`. |
 | Real phone can't connect | Same Wi-Fi? Correct `--dart-define` IP? Port 3000 open in the firewall? Test the health URL in the phone's browser. |
 | `Can't reach database server` | Start PostgreSQL and check `DATABASE_URL` in `api/.env`. |
+| `P1000: Authentication failed … credentials for USER` | `api/.env` still has the `.env.example` placeholder. Put your real `DATABASE_URL` in it (see 1.1). |
+| `template database "template1" has a collation version mismatch` | Use `npx prisma migrate deploy` instead of `migrate dev` (see 1.1). |
+| Map is centred on the USA in the emulator | Set the emulator's location (section 6). |
+| Map shows no people | Run `npm run prisma:seed`, try a wider radius, or tap **Search this area** after panning. |
 | Login says "Invalid credentials" for demo users | Re-seed: `cd api && npm run prisma:seed`. |
 | Photos don't upload | The API stores files in `api/uploads/` (max 5 MB, JPEG/PNG/WEBP/HEIC). |
 | Strange build errors after pulling | `cd android-ios && flutter clean && flutter pub get` |

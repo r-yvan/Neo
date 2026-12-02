@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/network/api_exception.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_typography.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/neo_widgets.dart';
 import '../../data/models/models.dart';
@@ -297,23 +298,6 @@ class _OwnerDashboardPageState extends ConsumerState<OwnerDashboardPage> {
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        title: Text(L10n.i.actOwnerDashboard),
-        actions: <Widget>[
-          if (!_loading)
-            NeoIconButton(
-              icon: Icons.refresh_rounded,
-              tooltip: 'Refresh',
-              onPressed: _load,
-            ),
-          const SizedBox(width: AppSpacing.xs),
-          const Padding(
-            padding: EdgeInsets.only(right: AppSpacing.md),
-            child: ProfileAvatarButton(size: 40),
-          ),
-        ],
-      ),
       body: SafeArea(
         bottom: false,
         child: RefreshIndicator(
@@ -321,21 +305,126 @@ class _OwnerDashboardPageState extends ConsumerState<OwnerDashboardPage> {
           onRefresh: _load,
           child: _loading && _listings.isEmpty
               ? ListView(
-                  children: const <Widget>[
-                    SkeletonCard(),
-                    SkeletonCard(),
-                    SkeletonCard(),
+                  children: <Widget>[
+                    _header(),
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(
+                          AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, 0),
+                      child: Column(
+                        children: <Widget>[
+                          SkeletonCard(height: 190),
+                          SizedBox(height: AppSpacing.sm),
+                          SkeletonCard(height: 96),
+                          SizedBox(height: AppSpacing.sm),
+                          SkeletonCard(height: 96),
+                        ],
+                      ),
+                    ),
                   ],
                 )
               : _error != null && _listings.isEmpty
                   ? ListView(
                       children: <Widget>[
-                        const SizedBox(height: 60),
+                        _header(),
+                        const SizedBox(height: 40),
                         NeoErrorState(message: _error!, onRetry: _load),
                       ],
                     )
                   : _content(context),
         ),
+      ),
+    );
+  }
+
+  Widget _header() => TabHeader(
+        eyebrow: L10n.i.actOwnerDashboard,
+        title: L10n.i.navMyGear,
+        actions: <Widget>[
+          if (!_loading)
+            HeaderIconButton(
+              icon: Icons.refresh_rounded,
+              tooltip: 'Refresh',
+              onPressed: _load,
+            ),
+          const ProfileAvatarButton(),
+        ],
+      );
+
+  /// Earnings on the dark spotlight surface, with the withdraw action.
+  Widget _earningsCard() {
+    return SpotlightCard(
+      glowCenter: const Alignment(0.9, -0.9),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              const Expanded(
+                child: Eyebrow('Available earnings',
+                    colour: AppColors.accentLight, dot: true),
+              ),
+              Icon(Icons.account_balance_wallet_rounded,
+                  size: 20, color: Colors.white.withValues(alpha: 0.55)),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              Money.format(_earnings),
+              style: AppTypography.displayLarge.copyWith(
+                color: Colors.white,
+                fontSize: 40,
+                letterSpacing: -1.6,
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Lifetime net, after the platform commission.',
+            style: AppTypography.bodySmall.copyWith(color: AppColors.grey400),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Material(
+            color: Colors.white,
+            shape: const StadiumBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: _withdrawBusy ? null : _withdrawSheet,
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: <Widget>[
+                    if (_withdrawBusy)
+                      const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    else
+                      const Icon(Icons.phonelink_ring_rounded,
+                          size: 18, color: AppColors.accent),
+                    const SizedBox(width: AppSpacing.xs),
+                    Flexible(
+                      child: Text(
+                        _withdrawBusy
+                            ? 'Submitting…'
+                            : 'Withdraw to mobile money',
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.labelLarge
+                            .copyWith(color: AppColors.grey900),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -346,49 +435,32 @@ class _OwnerDashboardPageState extends ConsumerState<OwnerDashboardPage> {
     return CustomScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
       slivers: <Widget>[
+        SliverToBoxAdapter(child: _header()),
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.lg,
-              AppSpacing.md,
+              AppSpacing.lg,
               AppSpacing.lg,
               AppSpacing.sm,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                const SectionHeader(
-                  title: 'Earnings',
-                  subtitle: 'Net payouts after the platform commission.',
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                StatTile(
-                  label: 'Available earnings',
-                  value: Money.format(_earnings),
-                  icon: Icons.account_balance_wallet_rounded,
-                  caption: 'Lifetime net',
-                ),
+                _earningsCard(),
                 if (_breakdown != null && _breakdown!.byMonth.isNotEmpty) ...<Widget>[
                   const SizedBox(height: AppSpacing.sm),
                   NeoCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Text('Last months', style: theme.textTheme.labelLarge),
+                        Text('Last months', style: theme.textTheme.titleMedium),
                         const SizedBox(height: AppSpacing.sm),
                         EarningsBars(entries: _breakdown!.orderedMonths),
                       ],
                     ),
                   ),
                 ],
-                const SizedBox(height: AppSpacing.sm),
-                NeoButton(
-                  label: _withdrawBusy ? 'Submitting…' : 'Withdraw to mobile money',
-                  icon: Icons.phonelink_ring_rounded,
-                  variant: NeoButtonVariant.secondary,
-                  loading: _withdrawBusy,
-                  onPressed: _withdrawBusy ? null : _withdrawSheet,
-                ),
               ],
             ),
           ),
@@ -399,14 +471,15 @@ class _OwnerDashboardPageState extends ConsumerState<OwnerDashboardPage> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.lg,
-              AppSpacing.md,
+              AppSpacing.xl,
               AppSpacing.lg,
               AppSpacing.xs,
             ),
             child: SectionHeader(
+              eyebrow: L10n.i.itemCount(_listings.length),
               title: 'My listings',
-              subtitle: '${_listings.length} item${_listings.length == 1 ? '' : 's'}',
               actionLabel: 'New',
+              actionIcon: Icons.add_rounded,
               onAction: () async {
                 final bool? saved = await Navigator.of(context).push<bool>(
                   MaterialPageRoute<bool>(
@@ -549,6 +622,10 @@ class _OwnerDashboardPageState extends ConsumerState<OwnerDashboardPage> {
           const SliverToBoxAdapter(
             child: SizedBox(height: AppSpacing.xxl),
           ),
+        // Room for the floating tab bar, which content scrolls behind.
+        SliverToBoxAdapter(
+          child: SizedBox(height: 72 + MediaQuery.paddingOf(context).bottom),
+        ),
       ],
     );
   }
@@ -557,14 +634,17 @@ class _OwnerDashboardPageState extends ConsumerState<OwnerDashboardPage> {
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: NeoCard(
+        elevated: true,
         child: Column(
           children: <Widget>[
             Row(
               children: <Widget>[
                 EquipmentImage(
-                    source: item.images.isNotEmpty ? item.images.first : '',
-                    width: 56,
-                    height: 56),
+                  source: item.images.isNotEmpty ? item.images.first : '',
+                  width: 60,
+                  height: 60,
+                  radius: AppRadii.md,
+                ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Column(
@@ -581,9 +661,8 @@ class _OwnerDashboardPageState extends ConsumerState<OwnerDashboardPage> {
                             ),
                           ),
                           if (item.isBoosted)
-                            const NeoBadge(
+                            const AccentPill(
                               label: 'Boosted',
-                              tone: BadgeTone.accent,
                               icon: Icons.bolt_rounded,
                             ),
                           if (!item.isAvailable) ...<Widget>[
@@ -608,43 +687,38 @@ class _OwnerDashboardPageState extends ConsumerState<OwnerDashboardPage> {
               ],
             ),
             const SizedBox(height: AppSpacing.sm),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: NeoButton(
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: <Widget>[
+                  _TileAction(
                     label: item.isBoosted ? 'Stop boost' : 'Boost',
                     icon: Icons.bolt_rounded,
-                    variant: NeoButtonVariant.ghost,
-                    expand: false,
-                    onPressed: () => _boostDialog(item),
+                    accent: !item.isBoosted,
+                    onTap: () => _boostDialog(item),
                   ),
-                ),
-                Expanded(
-                  child: NeoButton(
+                  _TileAction(
                     label: item.isAvailable ? 'Pause' : 'Resume',
                     icon: item.isAvailable
                         ? Icons.pause_rounded
                         : Icons.play_arrow_rounded,
-                    variant: NeoButtonVariant.ghost,
-                    expand: false,
-                    onPressed: () => _toggleAvailability(item),
+                    onTap: () => _toggleAvailability(item),
                   ),
-                ),
-                Expanded(
-                  child: NeoButton(
+                  _TileAction(
                     label: 'Edit',
                     icon: Icons.edit_outlined,
-                    variant: NeoButtonVariant.ghost,
-                    expand: false,
-                    onPressed: () => _editListing(item),
+                    onTap: () => _editListing(item),
                   ),
-                ),
-                NeoIconButton(
-                  icon: Icons.delete_outline_rounded,
-                  tooltip: 'Delete',
-                  onPressed: () => _deleteListing(item),
-                ),
-              ],
+                  _TileAction(
+                    icon: Icons.delete_outline_rounded,
+                    tooltip: 'Delete',
+                    danger: true,
+                    onTap: () => _deleteListing(item),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -910,5 +984,65 @@ class _BoostTierPicker extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// Compact pill action used on listing tiles (boost, pause, edit, delete).
+class _TileAction extends StatelessWidget {
+  const _TileAction({
+    required this.icon,
+    required this.onTap,
+    this.label,
+    this.tooltip,
+    this.accent = false,
+    this.danger = false,
+  });
+
+  final IconData icon;
+  final VoidCallback onTap;
+  final String? label;
+  final String? tooltip;
+  final bool accent;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final Color fg = danger
+        ? AppColors.danger
+        : (accent ? AppColors.accent : theme.colorScheme.onSurface);
+    final Widget pill = Material(
+      color: accent
+          ? AppColors.accent.withValues(alpha: 0.10)
+          : theme.colorScheme.surfaceContainerHigh,
+      shape: const StadiumBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: label == null ? 9 : 11,
+            vertical: 8,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(icon, size: 16, color: fg),
+              if (label != null) ...<Widget>[
+                const SizedBox(width: 4),
+                Text(
+                  label!,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: fg,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+    return tooltip == null ? pill : Tooltip(message: tooltip!, child: pill);
   }
 }

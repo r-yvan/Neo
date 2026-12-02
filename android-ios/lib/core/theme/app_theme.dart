@@ -14,6 +14,20 @@ abstract final class AppTheme {
   static ThemeData light() => _build(Brightness.light);
   static ThemeData dark() => _build(Brightness.dark);
 
+  /// Transparent status + navigation bars with icons that contrast with the
+  /// current theme, and no system scrim behind button navigation.
+  static SystemUiOverlayStyle systemBars(bool isDark) =>
+      (isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+          .copyWith(
+        statusBarColor: Colors.transparent,
+        systemNavigationBarColor: Colors.transparent,
+        systemNavigationBarDividerColor: Colors.transparent,
+        systemNavigationBarContrastEnforced: false,
+        systemStatusBarContrastEnforced: false,
+        systemNavigationBarIconBrightness:
+            isDark ? Brightness.light : Brightness.dark,
+      );
+
   static ThemeData _build(Brightness brightness) {
     final bool isDark = brightness == Brightness.dark;
 
@@ -84,8 +98,9 @@ abstract final class AppTheme {
         scrolledUnderElevation: 0,
         centerTitle: false,
         titleTextStyle: text.titleLarge,
-        systemOverlayStyle:
-            isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+        // The stock light/dark presets paint the Android navigation bar solid
+        // black; keep every system bar transparent so the UI runs edge to edge.
+        systemOverlayStyle: AppTheme.systemBars(isDark),
       ),
       cardTheme: CardThemeData(
         color: surface,
@@ -117,6 +132,9 @@ abstract final class AppTheme {
         shape: const RoundedRectangleBorder(borderRadius: AppRadii.pillAll),
         showCheckmark: false,
       ),
+      // Minimum sizes are finite on purpose: `Size.fromHeight` asks for an
+      // infinite width, which breaks any button placed inside a Row.
+      // Full-width buttons come from NeoButton(expand: true) instead.
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.accent,
@@ -124,25 +142,33 @@ abstract final class AppTheme {
           disabledBackgroundColor:
               isDark ? AppColors.grey800 : AppColors.grey200,
           disabledForegroundColor: muted,
-          minimumSize: const Size.fromHeight(54),
+          minimumSize: const Size(64, 54),
           textStyle: text.labelLarge,
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-          shape: const RoundedRectangleBorder(
-            borderRadius: AppRadii.mdAll,
-          ),
+          shape: const StadiumBorder(),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: strong,
-          minimumSize: const Size.fromHeight(52),
+          backgroundColor: surface,
+          minimumSize: const Size(64, 52),
           textStyle: text.labelLarge,
-          side: BorderSide(color: border, width: 1.4),
+          side: BorderSide(color: border, width: 1.2),
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-          shape: const RoundedRectangleBorder(
-            borderRadius: AppRadii.mdAll,
-          ),
+          shape: const StadiumBorder(),
+        ),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: SegmentedButton.styleFrom(
+          backgroundColor: surface,
+          foregroundColor: body,
+          selectedBackgroundColor: isDark ? AppColors.grey50 : AppColors.grey900,
+          selectedForegroundColor: isDark ? AppColors.grey900 : Colors.white,
+          side: BorderSide(color: border),
+          textStyle: text.labelMedium!.copyWith(fontWeight: AppFontWeight.semiBold),
+          shape: const StadiumBorder(),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
@@ -168,28 +194,33 @@ abstract final class AppTheme {
         ),
         helperStyle: text.bodySmall,
         errorStyle: text.bodySmall!.copyWith(color: AppColors.danger),
+        prefixIconColor: WidgetStateColor.resolveWith(
+          (Set<WidgetState> states) => states.contains(WidgetState.focused)
+              ? AppColors.accent
+              : muted,
+        ),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.md,
-          vertical: AppSpacing.md,
+          vertical: 17,
         ),
         border: OutlineInputBorder(
-          borderRadius: AppRadii.mdAll,
+          borderRadius: AppRadii.lgAll,
           borderSide: BorderSide(color: border),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: AppRadii.mdAll,
+          borderRadius: AppRadii.lgAll,
           borderSide: BorderSide(color: border),
         ),
         focusedBorder: const OutlineInputBorder(
-          borderRadius: AppRadii.mdAll,
+          borderRadius: AppRadii.lgAll,
           borderSide: BorderSide(color: AppColors.accent, width: 1.6),
         ),
         errorBorder: const OutlineInputBorder(
-          borderRadius: AppRadii.mdAll,
+          borderRadius: AppRadii.lgAll,
           borderSide: BorderSide(color: AppColors.danger, width: 1.3),
         ),
         focusedErrorBorder: const OutlineInputBorder(
-          borderRadius: AppRadii.mdAll,
+          borderRadius: AppRadii.lgAll,
           borderSide: BorderSide(color: AppColors.danger, width: 1.6),
         ),
       ),
@@ -266,10 +297,10 @@ abstract final class AppTheme {
         insetPadding: const EdgeInsets.all(AppSpacing.md),
         elevation: 6,
       ),
-      progressIndicatorTheme: const ProgressIndicatorThemeData(
+      progressIndicatorTheme: ProgressIndicatorThemeData(
         color: AppColors.accent,
-        linearTrackColor: AppColors.grey200,
-        circularTrackColor: AppColors.grey200,
+        linearTrackColor: isDark ? AppColors.grey800 : AppColors.grey200,
+        circularTrackColor: Colors.transparent,
       ),
       sliderTheme: SliderThemeData(
         activeTrackColor: AppColors.accent,

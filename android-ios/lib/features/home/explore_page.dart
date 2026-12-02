@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/config/app_config.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_typography.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/neo_widgets.dart';
 import '../../data/models/models.dart';
@@ -80,6 +81,12 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
 
   void _applyQuery({String? search, EquipmentCategory? category, bool clearCategory = false, String? location}) {
     setState(() {
+      // Keep the highlighted category tile in step with the query.
+      if (clearCategory) {
+        _category = null;
+      } else if (category != null) {
+        _category = category.wire;
+      }
       _query = _query.copyWith(
         page: 1,
         search: search,
@@ -110,123 +117,178 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
   Widget build(BuildContext context) {
     final PaginatedList<Equipment> list = ref.watch(_listProvider);
     final AppUser? user = ref.watch(sessionProvider).user;
+    final double top = MediaQuery.paddingOf(context).top;
+    final bool browsing = !_query.isFiltered && _category == null;
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      body: SafeArea(
-        bottom: false,
-        child: RefreshIndicator(
-          color: AppColors.accent,
-          onRefresh: () async {
-            await ref.read(_listProvider.notifier).refresh();
-            ref.invalidate(platformConfigProvider);
-            ref.invalidate(popularEquipmentProvider);
-            ref.invalidate(nearbyEquipmentProvider);
-          },
-          child: CustomScrollView(
-            controller: _scroll,
-            slivers: [
-              SliverToBoxAdapter(child: _header(context, user)),
-              SliverToBoxAdapter(child: _searchBar(context)),
-              SliverToBoxAdapter(child: _categories(context)),
-              if (!_query.isFiltered && _category == null)
-                const SliverToBoxAdapter(child: DiscoveryRails()),
-              SliverToBoxAdapter(child: _metaRow(context)),
-              ..._body(list),
-              const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.xxl)),
-            ],
-          ),
+      body: RefreshIndicator(
+        color: AppColors.accent,
+        edgeOffset: top,
+        onRefresh: () async {
+          await ref.read(_listProvider.notifier).refresh();
+          ref.invalidate(platformConfigProvider);
+          ref.invalidate(popularEquipmentProvider);
+          ref.invalidate(nearbyEquipmentProvider);
+        },
+        child: CustomScrollView(
+          controller: _scroll,
+          slivers: [
+            SliverToBoxAdapter(child: _hero(context, user, top)),
+            SliverToBoxAdapter(child: _categories(context)),
+            if (browsing)
+              SliverToBoxAdapter(
+                child: DiscoveryRails(between: _mapSpotlight(context)),
+              ),
+            SliverToBoxAdapter(child: _metaRow(context)),
+            ..._body(list),
+            // Room for the floating tab bar, which content scrolls behind.
+            SliverToBoxAdapter(
+              child: SizedBox(
+                  height: 96 + MediaQuery.paddingOf(context).bottom),
+            ),
+          ],
         ),
       ),
     );
   }
 
+  /// Greeting, headline and search, lit by a soft coral glow that runs up
+  /// under the status bar.
+  Widget _hero(BuildContext context, AppUser? user, double top) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        const Positioned(
+          top: -170,
+          right: -150,
+          width: 440,
+          height: 440,
+          child: GlowBackdrop(center: Alignment.center, radius: 0.5),
+        ),
+        Padding(
+          padding: EdgeInsets.only(top: top),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _header(context, user),
+              _searchBar(context),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _header(BuildContext context, AppUser? user) {
-    final ThemeData theme = Theme.of(context);
     final DateTime hour = DateTime.now();
     final S s = L10n.i;
     final String greeting = hour.hour < 12
         ? s.greetingMorning
         : (hour.hour < 18 ? s.greetingAfternoon : s.greetingEvening);
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        AppSpacing.sm,
-        AppSpacing.lg,
-        0,
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  user == null
-                      ? greeting
-                      : '$greeting, ${user.fullName.split(' ').first}',
-                  style: theme.textTheme.bodyMedium,
-                ),
-                const SizedBox(height: 2),
-                Text(L10n.i.exploreHeadline, style: theme.textTheme.displayMedium),
-              ],
+    return TabHeader(
+      eyebrow: user == null
+          ? greeting
+          : '$greeting, ${user.fullName.split(' ').first}',
+      title: L10n.i.exploreHeadline,
+      split: true,
+      actions: [
+        NotificationsButton(
+          onTap: () => Navigator.of(context).push<void>(
+            MaterialPageRoute<void>(
+              builder: (BuildContext _) => const NotificationsPage(),
             ),
           ),
-          NotificationsButton(
-            onTap: () => Navigator.of(context).push<void>(
-              MaterialPageRoute<void>(
-                builder: (BuildContext _) => const NotificationsPage(),
-              ),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          const ProfileAvatarButton(),
-        ],
-      ),
+        ),
+        const ProfileAvatarButton(),
+      ],
     );
   }
 
   Widget _searchBar(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.lg,
-        AppSpacing.md,
+        AppSpacing.lg,
         AppSpacing.lg,
         0,
       ),
       child: Row(
         children: [
           Expanded(
-            child: TextField(
-              controller: _search,
-              textInputAction: TextInputAction.search,
-              onChanged: (String value) {
-                _debounce?.cancel();
-                _debounce = Timer(const Duration(milliseconds: 420), () {
-                  if (mounted) _applyQuery(search: value.trim());
-                });
-              },
-              onSubmitted: (String value) =>
-                  _applyQuery(search: value.trim()),
-              decoration: InputDecoration(
-                hintText: L10n.i.exploreSearchHint,
-                prefixIcon: const Icon(Icons.search_rounded, size: 20),
+            child: Container(
+              height: 56,
+              padding: const EdgeInsets.only(left: 18, right: 6),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surface,
+                borderRadius: AppRadii.pillAll,
+                border: Border.all(color: theme.colorScheme.outline),
+                boxShadow: theme.brightness == Brightness.dark
+                    ? null
+                    : AppShadows.card,
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.search_rounded,
+                      size: 21, color: theme.colorScheme.onSurfaceVariant),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextField(
+                      controller: _search,
+                      textInputAction: TextInputAction.search,
+                      style: theme.textTheme.bodyLarge
+                          ?.copyWith(color: theme.colorScheme.onSurface),
+                      onChanged: (String value) {
+                        setState(() {});
+                        _debounce?.cancel();
+                        _debounce =
+                            Timer(const Duration(milliseconds: 420), () {
+                          if (mounted) _applyQuery(search: value.trim());
+                        });
+                      },
+                      onSubmitted: (String value) =>
+                          _applyQuery(search: value.trim()),
+                      decoration: InputDecoration(
+                        hintText: L10n.i.exploreSearchHint,
+                        filled: false,
+                        isDense: true,
+                        contentPadding: EdgeInsets.zero,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                      ),
+                    ),
+                  ),
+                  if (_search.text.isNotEmpty)
+                    IconButton(
+                      tooltip: L10n.i.commonClear,
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(Icons.close_rounded,
+                          size: 18,
+                          color: theme.colorScheme.onSurfaceVariant),
+                      onPressed: () {
+                        _search.clear();
+                        _applyQuery(search: '');
+                      },
+                    ),
+                  _FilterButton(
+                    active: _query.isFiltered,
+                    onTap: _openFilters,
+                  ),
+                ],
               ),
             ),
           ),
           const SizedBox(width: AppSpacing.xs),
-          _SquareButton(
+          HeaderIconButton(
             icon: Icons.map_outlined,
             tooltip: L10n.i.mapTitle,
-            onTap: () => Navigator.of(context).push<void>(
+            size: 56,
+            onPressed: () => Navigator.of(context).push<void>(
               MaterialPageRoute<void>(builder: (_) => const NearbyMapPage()),
             ),
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          _FilterButton(
-            active: _query.isFiltered,
-            onTap: _openFilters,
           ),
         ],
       ),
@@ -235,33 +297,31 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
 
   Widget _categories(BuildContext context) {
     return SizedBox(
-      height: 62,
+      height: 122,
       child: ListView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg - 4,
           AppSpacing.lg,
-          AppSpacing.md,
-          AppSpacing.lg,
+          AppSpacing.lg - 4,
           0,
         ),
         children: <Widget>[
-          NeoChip(
+          _CategoryTile(
             label: L10n.i.chipAll,
+            icon: Icons.grid_view_rounded,
             selected: _category == null,
-            onTap: () => _applyQuery(clearCategory: true, search: _search.text.trim()),
+            onTap: () =>
+                _applyQuery(clearCategory: true, search: _search.text.trim()),
           ),
-          const SizedBox(width: AppSpacing.xs),
           ...EquipmentCategory.values.map((EquipmentCategory category) {
-            return Padding(
-              padding: const EdgeInsets.only(right: AppSpacing.xs),
-              child: NeoChip(
-                label: _shortLabel(category),
-                icon: equipmentCategoryIcon(category),
-                selected: _category == category.wire,
-                onTap: () => _applyQuery(
-                  category: category,
-                  search: _search.text.trim(),
-                ),
+            return _CategoryTile(
+              label: _shortLabel(category),
+              icon: equipmentCategoryIcon(category),
+              selected: _category == category.wire,
+              onTap: () => _applyQuery(
+                category: category,
+                search: _search.text.trim(),
               ),
             );
           }),
@@ -270,8 +330,73 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
     );
   }
 
+  /// Dark promo card that leads to the live map of lenders and borrowers.
+  Widget _mapSpotlight(BuildContext context) {
+    final S s = L10n.i;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      child: SpotlightCard(
+        padding: const EdgeInsets.fromLTRB(20, 18, 14, 18),
+        glowCenter: const Alignment(0.75, 0.2),
+        onTap: () => Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(builder: (_) => const NearbyMapPage()),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Eyebrow(s.exploreNearbySub, dot: true),
+                  const SizedBox(height: 10),
+                  Text(
+                    s.mapTitle,
+                    style: AppTypography.headlineLarge.copyWith(
+                      color: Colors.white,
+                      fontSize: 23,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${s.mapLayerLenders} · ${s.mapLayerBorrowers}',
+                    style: AppTypography.bodySmall
+                        .copyWith(color: AppColors.grey400),
+                  ),
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: AppRadii.pillAll,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          s.mapOpen,
+                          style: AppTypography.labelMedium.copyWith(
+                            color: AppColors.grey900,
+                            fontWeight: AppFontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        const Icon(Icons.arrow_forward_rounded,
+                            size: 15, color: AppColors.accent),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            const SizedBox(width: 112, height: 112, child: _MiniMapArt()),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _metaRow(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
     final PaginatedList<Equipment> list = ref.watch(_listProvider);
 
     final int total =
@@ -279,7 +404,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
     final String count = L10n.i.itemCount(total);
 
     final List<String> active = <String>[
-      if (_location != null) _location!,
+      if (_location != null && _location!.isNotEmpty) _location!,
       if (_query.minPrice != null || _query.maxPrice != null)
         L10n.i.filterPriceChip,
       if (_query.date != null) Dates.short(_query.date!),
@@ -288,49 +413,73 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.lg,
-        AppSpacing.md,
+        AppSpacing.xl,
         AppSpacing.lg,
-        AppSpacing.sm,
+        AppSpacing.xs,
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(count, style: theme.textTheme.labelMedium),
-          if (active.isNotEmpty) ...[
-            const SizedBox(width: AppSpacing.xs),
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: active
-                      .map((String a) => NeoBadge(
-                            label: a,
-                            tone: BadgeTone.accent,
-                            icon: Icons.filter_alt_off_rounded,
-                          ))
-                      .toList(),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Eyebrow(count),
+                    const SizedBox(height: 6),
+                    Text(
+                      _category == null
+                          ? L10n.i.bkBrowseCta
+                          : _categoryTitle(),
+                      style: Theme.of(context).textTheme.headlineMedium,
+                    ),
+                  ],
                 ),
               ),
+              if (_query.isFiltered || _category != null)
+                PillAction(
+                  label: L10n.i.commonClear,
+                  icon: Icons.close_rounded,
+                  onTap: _clearAll,
+                ),
+            ],
+          ),
+          if (active.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: active
+                  .map((String a) => NeoBadge(
+                        label: a,
+                        tone: BadgeTone.accent,
+                        icon: Icons.tune_rounded,
+                      ))
+                  .toList(),
             ),
           ],
-          const Spacer(),
-          if (_query.isFiltered)
-            TextButton(
-              onPressed: () {
-                _search.clear();
-                setState(() {
-                  _category = null;
-                  _location = null;
-                  _query = const EquipmentQuery();
-                });
-                ref.invalidate(_listProvider);
-              },
-              child: Text(L10n.i.commonClear),
-            ),
         ],
       ),
     );
+  }
+
+  String _categoryTitle() {
+    for (final EquipmentCategory c in EquipmentCategory.values) {
+      if (c.wire == _category) return c.label;
+    }
+    return L10n.i.bkBrowseCta;
+  }
+
+  void _clearAll() {
+    _search.clear();
+    setState(() {
+      _category = null;
+      _location = null;
+      _query = const EquipmentQuery();
+    });
+    ref.invalidate(_listProvider);
   }
 
   List<Widget> _body(PaginatedList<Equipment> page) {
@@ -442,38 +591,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
   }
 }
 
-class _SquareButton extends StatelessWidget {
-  const _SquareButton({required this.icon, required this.tooltip, required this.onTap});
-
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: AppRadii.mdAll,
-        child: InkWell(
-          borderRadius: AppRadii.mdAll,
-          onTap: onTap,
-          child: Container(
-            height: 54,
-            width: 54,
-            decoration: BoxDecoration(
-              borderRadius: AppRadii.mdAll,
-              border: Border.all(color: Theme.of(context).colorScheme.outline),
-            ),
-            child: Icon(icon, size: 21),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
+/// Round filter control that sits inside the search pill.
 class _FilterButton extends StatelessWidget {
   const _FilterButton({required this.active, required this.onTap});
 
@@ -482,32 +600,189 @@ class _FilterButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: active ? AppColors.accent : Theme.of(context).colorScheme.surface,
-      borderRadius: AppRadii.mdAll,
-      child: InkWell(
-        borderRadius: AppRadii.mdAll,
-        onTap: onTap,
-        child: Container(
-          height: 54,
-          width: 54,
-          decoration: BoxDecoration(
-            borderRadius: AppRadii.mdAll,
-            border: Border.all(
-              color: active
-                  ? AppColors.accent
-                  : Theme.of(context).colorScheme.outline,
+    final ThemeData theme = Theme.of(context);
+    return Tooltip(
+      message: L10n.i.filterTitle,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: active ? AppGradients.accent : null,
+          color: active ? null : theme.colorScheme.surfaceContainerHigh,
+          boxShadow: active ? AppShadows.accent : null,
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Icon(
+              Icons.tune_rounded,
+              size: 20,
+              color: active ? Colors.white : theme.colorScheme.onSurface,
             ),
-          ),
-          child: Icon(
-            Icons.tune_rounded,
-            size: 21,
-            color: active ? Colors.white : null,
           ),
         ),
       ),
     );
   }
+}
+
+/// Square icon tile with a caption, used for the category strip. The
+/// selected tile fills with the coral gradient and glows.
+class _CategoryTile extends StatelessWidget {
+  const _CategoryTile({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      excludeSemantics: true,
+      child: SizedBox(
+        width: 76,
+        child: PressableScale(
+          scale: 0.94,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onTap,
+            child: Column(
+              children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  width: 62,
+                  height: 62,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(20),
+                    gradient: selected ? AppGradients.accent : null,
+                    color: selected ? null : theme.colorScheme.surface,
+                    border: Border.all(
+                      color: selected
+                          ? Colors.transparent
+                          : theme.colorScheme.outline,
+                    ),
+                    boxShadow: selected ? AppShadows.glow : null,
+                  ),
+                  child: Icon(
+                    icon,
+                    size: 25,
+                    color: selected ? Colors.white : AppColors.accent,
+                  ),
+                ),
+                const SizedBox(height: 7),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontSize: 12.5,
+                    color: selected
+                        ? theme.colorScheme.onSurface
+                        : theme.colorScheme.onSurfaceVariant,
+                    fontWeight: selected
+                        ? AppFontWeight.bold
+                        : AppFontWeight.medium,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A tiny abstract map for the spotlight card: grid streets, a range ring
+/// and a few pins around "you".
+class _MiniMapArt extends StatelessWidget {
+  const _MiniMapArt();
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(painter: _MiniMapPainter());
+  }
+}
+
+class _MiniMapPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Offset c = size.center(Offset.zero);
+    final double r = size.shortestSide / 2;
+
+    // Streets.
+    final Paint street = Paint()
+      ..color = Colors.white.withValues(alpha: 0.08)
+      ..strokeWidth = 1.2
+      ..style = PaintingStyle.stroke;
+    canvas.save();
+    canvas.clipPath(Path()..addOval(Rect.fromCircle(center: c, radius: r)));
+    for (double d = -r; d <= r; d += r / 3) {
+      canvas.drawLine(c + Offset(-r, d + 6), c + Offset(r, d - 10), street);
+      canvas.drawLine(c + Offset(d - 4, -r), c + Offset(d + 12, r), street);
+    }
+    canvas.restore();
+
+    // Range rings.
+    final Paint ring = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+    ring.color = AppColors.accent.withValues(alpha: 0.35);
+    canvas.drawCircle(c, r * 0.92, ring);
+    ring.color = AppColors.accent.withValues(alpha: 0.55);
+    canvas.drawCircle(c, r * 0.55, ring);
+    canvas.drawCircle(
+      c,
+      r * 0.55,
+      Paint()..color = AppColors.accent.withValues(alpha: 0.10),
+    );
+
+    // Pins: coral lenders, graphite borrowers.
+    void pin(Offset o, Color fill) {
+      canvas.drawCircle(
+        o + const Offset(0, 2),
+        6.5,
+        Paint()
+          ..color = Colors.black.withValues(alpha: 0.4)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+      );
+      canvas.drawCircle(o, 6.5, Paint()..color = Colors.white);
+      canvas.drawCircle(o, 4.2, Paint()..color = fill);
+    }
+
+    pin(c + Offset(-r * 0.62, -r * 0.30), AppColors.accent);
+    pin(c + Offset(r * 0.50, -r * 0.55), AppColors.accent);
+    pin(c + Offset(r * 0.66, r * 0.34), AppColors.grey600);
+    pin(c + Offset(-r * 0.28, r * 0.66), AppColors.accent);
+
+    // You.
+    canvas.drawCircle(
+      c,
+      13,
+      Paint()..color = AppColors.accent.withValues(alpha: 0.25),
+    );
+    canvas.drawCircle(c, 7, Paint()..color = Colors.white);
+    canvas.drawCircle(c, 4.5, Paint()..color = AppColors.accent);
+  }
+
+  @override
+  bool shouldRepaint(_MiniMapPainter oldDelegate) => false;
 }
 
 /// Bottom sheet for price, date and location filters.
@@ -724,23 +999,14 @@ class _NotificationsButtonState extends ConsumerState<NotificationsButton> {
 
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    return IconButton(
+    return HeaderIconButton(
+      icon: Icons.notifications_none_rounded,
+      badge: _unread,
+      tooltip: L10n.i.tooltipNotifications,
       onPressed: () {
         _load();
         widget.onTap();
       },
-      icon: Badge(
-        isLabelVisible: _unread > 0,
-        backgroundColor: AppColors.accent,
-        label: Text('$_unread'),
-        child: const Icon(Icons.notifications_none_rounded, size: 24),
-      ),
-      tooltip: L10n.i.tooltipNotifications,
-      style: IconButton.styleFrom(
-        backgroundColor: theme.colorScheme.surface,
-        shape: const CircleBorder(),
-      ),
     );
   }
 }
