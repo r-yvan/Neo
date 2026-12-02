@@ -1,0 +1,637 @@
+@import 'tailwindcss';
+
+/* Class-based dark mode (next-themes writes `class="dark"` on <html>). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ------------------------------------------------------------------ tokens
+   Mirrors android-ios/lib/core/theme/app_colors.dart: exactly one accent
+   (coral #F4442E) and a ramp of true greys with no colour cast. */
+/* 60 / 30 / 10: neutrals are pure black and white (no second hue), red is the
+   only accent. `.flip` inverts a panel against the page (the "30"), and
+   `.ui-dark` / `.ui-light` pin a surface, e.g. a phone screen. */
+:root,
+.ui-light,
+.dark .flip {
+  --bg: #f2f2f2;
+  --surface: #ffffff;
+  --surface-2: #f7f7f7;
+  --surface-3: #ececec;
+  --line: #e4e4e4;
+  --line-strong: #cfcfcf;
+  --fg: #0a0a0a;
+  --fg-2: #333333;
+  --muted: #666666;
+  --faint: #808080;
+
+  --accent: #f4442e;
+  --accent-strong: #d63320;
+  --accent-soft: rgb(244 68 46 / 0.1);
+  --accent-softer: rgb(244 68 46 / 0.05);
+  --glow: rgb(244 68 46 / 0.4);
+
+  --success: var(--fg);
+  --success-soft: var(--surface-3);
+  --warning: var(--fg-2);
+  --warning-soft: var(--surface-3);
+  --danger: #d63320;
+  --danger-soft: rgb(244 68 46 / 0.08);
+  --star: var(--fg);
+  --hs-ink: #141414;
+  --hs-hair: #141414;
+  --hs-rim: transparent;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.03), 0 12px 32px -16px rgb(0 0 0 / 0.1);
+  --shadow-pop: 0 2px 6px rgb(0 0 0 / 0.04), 0 32px 64px -24px rgb(0 0 0 / 0.22);
+  color-scheme: light;
+}
+
+.dark,
+.ui-dark,
+.flip {
+  --bg: #050505;
+  --surface: #101010;
+  --surface-2: #171717;
+  --surface-3: #212121;
+  --line: #222222;
+  --line-strong: #363636;
+  --fg: #ffffff;
+  --fg-2: #d6d6d6;
+  --muted: #9c9c9c;
+  --faint: #7c7c7c;
+
+  --accent: #f4442e;
+  --accent-strong: #d63320;
+  --accent-soft: rgb(244 68 46 / 0.16);
+  --accent-softer: rgb(244 68 46 / 0.08);
+  --glow: rgb(244 68 46 / 0.55);
+
+  --success: var(--fg);
+  --success-soft: var(--surface-3);
+  --warning: var(--fg-2);
+  --warning-soft: var(--surface-3);
+  --danger: #ff6450;
+  --danger-soft: rgb(244 68 46 / 0.14);
+  --star: var(--fg);
+  --hs-ink: #414141;
+  --hs-hair: #1d1512;
+  --hs-rim: #5a5a5a;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -16px rgb(0 0 0 / 0.6);
+  --shadow-pop: 0 2px 6px rgb(0 0 0 / 0.3), 0 32px 64px -20px rgb(0 0 0 / 0.75);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-fg: var(--fg);
+  --color-fg-2: var(--fg-2);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-softer: var(--accent-softer);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-star: var(--star);
+
+  --font-sans: var(--font-satoshi);
+  --font-mono: var(--font-satoshi);
+  --font-serif: var(--font-satoshi);
+  --default-font-family: var(--font-satoshi);
+  --default-mono-font-family: var(--font-satoshi);
+
+  --shadow-card: var(--shadow-card);
+  --shadow-pop: var(--shadow-pop);
+
+  --radius-xs: 8px;
+  --radius-sm: 10px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-2xl: 26px;
+  --radius-3xl: 34px;
+  --radius-4xl: 44px;
+
+  --tracking-tight: -0.04em;
+  --tracking-tighter: -0.06em;
+  --leading-tight: 1.02;
+  --leading-snug: 1.25;
+  --leading-relaxed: 1.45;
+}
+
+/* -------------------------------------------------------------------- base */
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--line);
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    font-feature-settings: 'ss01', 'cv11';
+    letter-spacing: -0.022em;
+    line-height: 1.4;
+  }
+
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.05em;
+    line-height: 1;
+  }
+
+  button,
+  input,
+  select,
+  textarea,
+  code,
+  pre,
+  svg text {
+    font-family: inherit;
+    letter-spacing: inherit;
+  }
+
+  ::selection {
+    background: var(--accent-soft);
+    color: var(--fg);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 14px;
+  }
+
+  button,
+  [role='button'] {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--faint);
+  }
+
+  /* Number inputs without spinners. */
+  input[type='number']::-webkit-outer-spin-button,
+  input[type='number']::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  input[type='number'] {
+    -moz-appearance: textfield;
+  }
+}
+
+/* --------------------------------------------------------------- utilities */
+@utility eyebrow {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  height: 32px;
+  padding-inline: 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  font-size: 13px;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+@utility mono-label {
+  font-size: 12px;
+  letter-spacing: -0.02em;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* Proportional figures: Satoshi's tabular set reads like another typeface. */
+@utility tabular {
+  font-variant-numeric: normal;
+}
+
+@utility display {
+  letter-spacing: -0.07em;
+  line-height: 0.96;
+  font-weight: 300;
+  text-wrap: balance;
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* A faint square grid used behind auth illustrations and empty panels. */
+@utility grid-paper {
+  background-image:
+    linear-gradient(var(--line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size: 44px 44px;
+  background-position: center center;
+}
+
+/* Diagonal hatch used on "classified" cards. */
+@utility hatch {
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 9px,
+    color-mix(in oklab, var(--line) 70%, transparent) 9px 10px
+  );
+}
+
+/* ------------------------------------------------------------- animations */
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  45% {
+    opacity: 0.35;
+  }
+  60% {
+    opacity: 0.9;
+  }
+}
+
+@keyframes beam-sweep {
+  0%,
+  100% {
+    transform: rotate(-9deg);
+  }
+  50% {
+    transform: rotate(9deg);
+  }
+}
+
+@keyframes confetti-drift {
+  0% {
+    transform: translate3d(0, -12px, 0) rotate(0deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(18px, 90px, 0) rotate(260deg);
+    opacity: 0;
+  }
+}
+
+@keyframes float-y {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes sway {
+  0%,
+  100% {
+    transform: rotate(-2deg);
+  }
+  50% {
+    transform: rotate(2deg);
+  }
+}
+
+@keyframes pulse-ring {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes glow-breathe {
+  0%,
+  100% {
+    opacity: 0.85;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes fly-plane {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate(4px, -4px) rotate(-4deg);
+  }
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+}
+
+.animate-twinkle {
+  animation: twinkle 3.2s ease-in-out infinite;
+}
+.animate-beam {
+  animation: beam-sweep 9s ease-in-out infinite;
+}
+.animate-confetti {
+  animation: confetti-drift 7s linear infinite;
+}
+.animate-float {
+  animation: float-y 6s ease-in-out infinite;
+}
+.animate-sway {
+  animation: sway 5s ease-in-out infinite;
+}
+.animate-pulse-ring {
+  animation: pulse-ring 2.2s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+}
+.animate-glow {
+  animation: glow-breathe 5s ease-in-out infinite;
+}
+.animate-caret {
+  animation: caret 1s steps(1) infinite;
+}
+.animate-marquee {
+  animation: marquee 40s linear infinite;
+}
+.animate-plane {
+  animation: fly-plane 3s ease-in-out infinite;
+}
+
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--surface-3);
+}
+.skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--surface) 60%, transparent), transparent);
+  animation: shimmer 1.6s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-twinkle,
+  .animate-beam,
+  .animate-confetti,
+  .animate-float,
+  .animate-sway,
+  .animate-pulse-ring,
+  .animate-glow,
+  .animate-marquee,
+  .animate-plane,
+  .skeleton::after,
+  .glow-frame::before,
+  .glow-frame::after {
+    animation: none !important;
+  }
+}
+
+/* A panel in the opposite scheme of the page. */
+.flip,
+.ui-dark,
+.ui-light {
+  background: var(--bg);
+  color: var(--fg);
+}
+
+/* The big rounded tiles the public site is laid out on. */
+.panel {
+  overflow: hidden;
+  border-radius: clamp(30px, 3vw, 44px);
+  background: var(--surface);
+}
+.panel.flip {
+  background: var(--bg);
+}
+
+/* ------------------------------------------------------ hero illustration */
+.hero-tile {
+  position: relative;
+  overflow: hidden;
+  border-radius: clamp(24px, 2.4vw, 34px);
+  background: var(--surface-2);
+}
+@keyframes hs-lean {
+  0%,
+  100% {
+    transform: rotate(-0.9deg);
+  }
+  50% {
+    transform: rotate(1.1deg);
+  }
+}
+@keyframes hs-road {
+  to {
+    stroke-dashoffset: 120;
+  }
+}
+@keyframes hs-wheel {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes hs-bounce {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(3deg);
+  }
+}
+@keyframes hs-thump {
+  50% {
+    transform: scale(1.14);
+  }
+}
+@keyframes hs-cloud {
+  50% {
+    transform: translateX(26px);
+  }
+}
+.hs-lean {
+  animation: hs-lean 3.6s ease-in-out infinite;
+}
+.hs-road {
+  animation: hs-road 1.6s linear infinite;
+}
+.hs-wheel {
+  animation: hs-wheel 2.6s linear infinite;
+}
+.hs-bounce {
+  animation: hs-bounce 0.95s ease-in-out infinite;
+}
+.hs-thump {
+  animation: hs-thump 0.475s ease-in-out infinite;
+}
+.hs-cloud {
+  animation: hs-cloud 14s ease-in-out infinite;
+}
+.hs-sway {
+  animation: sway 2.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  [class^='hs-'] {
+    animation: none !important;
+  }
+}
+
+/* ------------------------------------------------------ glowing red frame */
+@property --beam {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes beam-spin {
+  to {
+    --beam: 360deg;
+  }
+}
+@keyframes frame-breathe {
+  50% {
+    opacity: 0.6;
+  }
+}
+.glow-frame {
+  position: relative;
+  isolation: isolate;
+  padding: clamp(6px, 0.8vw, 11px);
+  border-radius: clamp(30px, 3vw, 42px);
+  background: color-mix(in oklab, var(--accent) 22%, var(--bg));
+  box-shadow:
+    inset 0 0 0 1.5px var(--accent),
+    inset 0 0 22px rgb(244 68 46 / 0.55),
+    0 0 18px rgb(244 68 46 / 0.55),
+    0 0 60px rgb(244 68 46 / 0.38);
+}
+/* soft halo, breathing */
+.glow-frame::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  border-radius: inherit;
+  box-shadow:
+    0 0 110px 10px rgb(244 68 46 / 0.42),
+    0 0 240px 30px rgb(244 68 46 / 0.22);
+  animation: frame-breathe 5s ease-in-out infinite;
+}
+@media (max-width: 640px) {
+  .glow-frame::before {
+    box-shadow: 0 0 56px 4px rgb(244 68 46 / 0.4);
+  }
+}
+/* a brighter beam that travels around the frame */
+.glow-frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 2.5px;
+  background: conic-gradient(from var(--beam), transparent 0 62%, #f4442e 78%, #fff 88%, #f4442e 94%, transparent);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+  animation: beam-spin 6s linear infinite;
+}
+.glow-frame > * {
+  border-radius: clamp(23px, 2.4vw, 32px);
+}
+
+/* Range inputs: a round thumb on a pill track. */
+input[type='range'] {
+  appearance: none;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-3);
+}
+input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--accent);
+  border: 5px solid var(--fg);
+}
+input[type='range']::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--accent);
+  border: 5px solid var(--fg);
+}
+
+/* Leaflet sits inside rounded cards; keep its controls on-brand. */
+.leaflet-container,
+.leaflet-container * {
+  font-family: var(--font-satoshi) !important;
+}
+.leaflet-container {
+  letter-spacing: -0.022em;
+  background: var(--surface-3);
+}
+.leaflet-control-attribution {
+  font-size: 10px !important;
+}
+.leaflet-tile-pane {
+  filter: grayscale(1) contrast(1.05);
+}
+.dark .leaflet-tile-pane {
+  filter: grayscale(1) invert(1) brightness(0.9) contrast(0.9);
+}

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>RentIt</title>
+  <path fill="#F4442E" d="M256 0C466 0 512 46 512 256C512 466 466 512 256 512C46 512 0 466 0 256C0 46 46 0 256 0Z"/>
+  <path fill="#fff" d="M148 104H296A76 76 0 0 1 296 256H220L372 408H296L148 260ZM148 290L266 408H148Z"/>
+</svg>
